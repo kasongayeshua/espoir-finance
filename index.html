@@ -693,7 +693,26 @@ async function ckey(code,salt){var b=await crypto.subtle.importKey('raw',new Tex
 async function cid(code){var h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('espoir-id|'+code));return Array.from(new Uint8Array(h)).map(function(x){return('0'+x.toString(16)).slice(-2)}).join('')}
 async function enc(code,txt){var salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12)),k=await ckey(code,salt),ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv:iv},k,new TextEncoder().encode(txt)));return'v1.'+b64e(salt)+'.'+b64e(iv)+'.'+b64e(ct)}
 async function dec(code,blob){var p=blob.split('.');if(p[0]!=='v1')throw 0;var k=await ckey(code,b64d(p[1]));return new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b64d(p[2])},k,b64d(p[3])))}
-async function sb(fn,body){var h={'apikey':SB_KEY,'Content-Type':'application/json'};if(SB_KEY.indexOf('sb_')!==0)h.Authorization='Bearer '+SB_KEY;var r=await fetch(SB_URL+'/rest/v1/rpc/'+fn,{method:'POST',headers:h,body:JSON.stringify(body)});if(!r.ok)throw new Error('http '+r.status);return r.json()}
+  async function sb(fn,body){
+  var base=String(SB_URL||'').trim()
+    .replace(/\/rest\/v1\/?$/,'')
+    .replace(/\/+$/,'');
+  var h={'apikey':SB_KEY,'Content-Type':'application/json'};
+  if(SB_KEY.indexOf('sb_')!==0)h.Authorization='Bearer '+SB_KEY;
+  var r=await fetch(base+'/rest/v1/rpc/'+fn,{
+    method:'POST',
+    headers:h,
+    body:JSON.stringify(body||{})
+  });
+  var t=await r.text();
+  var j=null;
+  try{j=t?JSON.parse(t):null}catch(e){}
+  if(!r.ok){
+    var msg=(j&&(j.message||j.hint||j.details))||t||'';
+    throw new Error('http '+r.status+(msg?' : '+msg:''));
+  }
+  return j;
+  }
 async function backupNow(silent){
   if(DEMO||!SB_URL||!CL||!CL.on)return;
   try{
