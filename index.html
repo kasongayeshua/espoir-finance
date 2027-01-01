@@ -712,6 +712,25 @@ async function dec(code,blob){var p=blob.split('.');if(p[0]!=='v1')throw 0;var k
     throw new Error('http '+r.status+(msg?' : '+msg:''));
   }
   return j;
+}
+  var base=String(SB_URL||'').trim()
+    .replace(/\/rest\/v1\/?$/,'')
+    .replace(/\/+$/,'');
+  var h={'apikey':SB_KEY,'Content-Type':'application/json'};
+  if(SB_KEY.indexOf('sb_')!==0)h.Authorization='Bearer '+SB_KEY;
+  var r=await fetch(base+'/rest/v1/rpc/'+fn,{
+    method:'POST',
+    headers:h,
+    body:JSON.stringify(body||{})
+  });
+  var t=await r.text();
+  var j=null;
+  try{j=t?JSON.parse(t):null}catch(e){}
+  if(!r.ok){
+    var msg=(j&&(j.message||j.hint||j.details))||t||'';
+    throw new Error('http '+r.status+(msg?' : '+msg:''));
+  }
+  return j;
   }
 async function backupNow(silent){
   if(DEMO||!SB_URL||!CL||!CL.on)return;
