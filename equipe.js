@@ -19,7 +19,7 @@ function equipeCreate(){
       EQ=r;EQ.lastSync=0;saveEQ();
       aud('ÉQUIPE créée',EQ.code_activite);save();R();
       yes('ÉQUIPE créée','Votre Code Activité est : '+EQ.code_activite+'. Notez-le. Il servira aux autres téléphones pour rejoindre votre activité.',function(){},'Compris');
-    function eqErr(e){toast('Échec : '+((e&&e.message)?e.message:e))}
+    }).catch(function(e){toast('Échec : '+((e&&e.message)?e.message:e))});
   },'Utilisez le même nom d\u2019activité que dans l\u2019application.','Créer');
 }
 function equipeJoin(){
