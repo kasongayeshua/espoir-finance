@@ -126,7 +126,7 @@ function lab(a){if(typeof eqMember==='function'&&eqMember()&&a.nom==='Caisse')re
 function fc(e){return e.cur==='USD'?e.m*e.taux:e.m}
 function bal(a){return S.mv.reduce(function(s,e){return e.acc===a.id?s+e.m:s},0)}
 function kind(e){return e.type==='annul'?e.of:e.type}
-function post(type,a,m,ref,note){S.mv.push({u:who(),id:uid(),t:Date.now(),type:type,acc:a,cur:acc(a).cur,m:m,taux:S.taux,ref:ref||'',note:note||''})}
+function post(type,a,m,ref,note){S.mv.push(stamp({u:who(),id:uid(),t:Date.now(),type:type,acc:a,cur:acc(a).cur,m:m,taux:S.taux,ref:ref||'',note:note||''}))}
 function paid(v){return S.mv.reduce(function(s,e){return((e.ref===v.id&&kind(e)==='enc')||(v.ord&&e.ref===v.ord&&kind(e)==='aco'))?s+fc(e):s},0)}
 function due(v){if(v.annul)return 0;var d=v.total-paid(v);return d<dust()?0:d}
 function opts(sel){return S.acc.map(function(a){return'<option value="'+a.id+'"'+(a.id===sel?' selected':'')+'>'+esc(lab(a))+'</option>'}).join('')}
@@ -304,7 +304,7 @@ function valider(){
   var cid=c?ensureClient(c,tel):'';
   var v={id:uid(),t:Date.now(),items:cart,total:tot,client:c||'Comptoir',cid:cid,taux:S.taux,u:who()};
   cart.forEach(function(i){var p=S.p.find(function(x){return x.id===i.pid});if(p&&!p.svc)p.qte-=i.qte});
-  S.v.push(v);
+  stamp(v);S.v.push(v);
   if(r>0)post('enc',a.id,r,v.id,'Vente');
   aud('Vente',fmt(tot)+' \u2022 '+v.client);cart=[];PM='full';save();toast('Vente enregistrée');go('home');yes('Vente enregistrée','Envoyer le reçu au client par WhatsApp ?',function(){recu(v.id)},'Envoyer le reçu');
 }
@@ -322,7 +322,7 @@ function vStock(){
 function addP(){
   var n=$('pn').value.trim(),a=isNaN(num('pa'))&&$('psv').checked?0:toFC(num('pa')),v=toFC(num('pv')),q=num('pq')||0,s=num('ps')||0;
   if(!n||!(a>=0)||!(v>0)||!(q>=0))return toast('Remplissez nom, prix et quantité');
-  S.p.push({id:uid(),code:($('pcode')&&$('pcode').value.trim())||('P'+String(S.p.length+1).padStart(3,'0')),nom:n,cout:a,vente:v,qte:q,seuil:s,svc:$('psv').checked,u:$('pu').value,ua:$('pua').value.trim(),f:Math.max(1,num('pf')||1),exp:$('pex')?$('pex').value:'',mode:$('pm').value,min:toFC(num('pmin'))||0});save();toast('Produit ajouté');R();
+  S.p.push({u:who(),ur:ident().ur,uc:ident().uc,id:uid(),code:($('pcode')&&$('pcode').value.trim())||('P'+String(S.p.length+1).padStart(3,'0')),nom:n,cout:a,vente:v,qte:q,seuil:s,svc:$('psv').checked,u:$('pu').value,ua:$('pua').value.trim(),f:Math.max(1,num('pf')||1),exp:$('pex')?$('pex').value:'',mode:$('pm').value,min:toFC(num('pmin'))||0});save();toast('Produit ajouté');R();
 }
 function reap(id){
   var p=S.p.find(function(x){return x.id===id}),two=p.ua&&p.f>1,px=isPX()||p.exp,k=two?p.f:1;
@@ -332,7 +332,7 @@ function reap(id){
     var q=nf(v[0]),c=nf(v[1]);if(!(q>0)||!(c>=0))return toast('Quantité ou coût invalide');
     var qb=q*k,cb=toFC(c)/k,b=Math.max(p.qte,0);
     p.cout=(b*p.cout+qb*cb)/(b+qb);setExp(p,px?v[2]:'',b);p.qte+=qb;
-    S.sm.push({id:uid(),t:Date.now(),pid:p.id,nom:p.nom,q:qb,type:'achat',motif:'Entrée directe',cout:cb});
+    S.sm.push({u:who(),ur:ident().ur,uc:ident().uc,id:uid(),t:Date.now(),pid:p.id,nom:p.nom,q:qb,type:'achat',motif:'Entrée directe',cout:cb});
     aud('Entrée de stock',p.nom+' +'+qb);save();toast('Entrée enregistrée, coût moyen recalculé');R();
   },two?'1 '+p.ua+' = '+p.f+' '+(p.u||'unités')+'. Le stock est compté en '+(p.u||'unités')+'.':'');
 }
@@ -361,7 +361,7 @@ function perte(id){
   var p=S.p.find(function(x){return x.id===id});
   ask('Perte : '+p.nom,[{l:'Quantité perdue',t:'number'},{l:'Motif',o:MT}],function(v){
     var q=nf(v[0]);if(!(q>0))return toast('Quantité invalide');
-    p.qte-=q;S.sm.push({id:uid(),t:Date.now(),pid:p.id,nom:p.nom,q:-q,type:'perte',motif:v[1],cout:p.cout});aud('Perte',p.nom+' -'+q+' ('+v[1]+')');save();toast('Perte enregistrée : '+fmt(q*p.cout));R();
+    p.qte-=q;S.sm.push({u:who(),ur:ident().ur,uc:ident().uc,id:uid(),t:Date.now(),pid:p.id,nom:p.nom,q:-q,type:'perte',motif:v[1],cout:p.cout});aud('Perte',p.nom+' -'+q+' ('+v[1]+')');save();toast('Perte enregistrée : '+fmt(q*p.cout));R();
   });
 }
 function inv(id){
@@ -369,7 +369,7 @@ function inv(id){
   ask('Inventaire : '+p.nom,[{l:'Stock physique compté',t:'number',v:p.qte},{l:'Motif en cas d\u2019écart',o:MI}],function(v){
     var c=nf(v[0]);if(isNaN(c)||c<0)return toast('Quantité invalide');
     var e=c-p.qte;if(e===0)return toast('Aucun écart : stock conforme');
-    p.qte=c;S.sm.push({id:uid(),t:Date.now(),pid:p.id,nom:p.nom,q:e,type:'inv',motif:v[1],cout:p.cout});aud('Inventaire',p.nom+' écart '+e+' ('+v[1]+')');save();toast('Inventaire enregistré (écart '+e+')');R();
+    p.qte=c;S.sm.push({u:who(),ur:ident().ur,uc:ident().uc,id:uid(),t:Date.now(),pid:p.id,nom:p.nom,q:e,type:'inv',motif:v[1],cout:p.cout});aud('Inventaire',p.nom+' écart '+e+' ('+v[1]+')');save();toast('Inventaire enregistré (écart '+e+')');R();
   },'Stock théorique : '+p.qte);
 }
 var pc=[];
@@ -400,7 +400,7 @@ function validerAchat(){
     var f=S.fr.find(function(x){return x.nom.toLowerCase()===nm.toLowerCase()});if(!f){f={id:uid(),nom:nm};S.fr.push(f)}
     var items=pc.map(function(i){
       var c=i.cout*(1+(sub>0?fr/sub:0)),p=S.p.find(function(x){return x.id===i.pid});
-      if(p){var b=Math.max(p.qte,0);p.cout=(b*p.cout+i.qte*c)/(b+i.qte);setExp(p,i.exp,b);p.qte+=i.qte;S.sm.push({id:uid(),t:Date.now(),pid:p.id,nom:p.nom,q:i.qte,type:'achat',motif:nm,cout:c})}
+      if(p){var b=Math.max(p.qte,0);p.cout=(b*p.cout+i.qte*c)/(b+i.qte);setExp(p,i.exp,b);p.qte+=i.qte;S.sm.push({u:who(),ur:ident().ur,uc:ident().uc,id:uid(),t:Date.now(),pid:p.id,nom:p.nom,q:i.qte,type:'achat',motif:nm,cout:c})}
       return{pid:i.pid,nom:i.nom,qte:i.qte,cout:c}});
     var ac={id:uid(),t:Date.now(),fr:f.id,frn:f.nom,items:items,frais:fr,total:tot};
     S.ac.push(ac);if(r>0)post('paf',a.id,-r,ac.id,'Achat '+nm);
@@ -419,8 +419,8 @@ function annuleAchat(id){
   var ac=S.ac.find(function(x){return x.id===id});if(!ac||ac.annul)return;
   ask('Annuler cet achat',[{l:'Motif de l\u2019annulation'}],function(v){
     var mo=v[0].trim();if(!mo)return toast('Motif obligatoire');
-    S.mv.filter(function(e){return e.ref===ac.id&&e.type==='paf'&&!e.ann}).forEach(function(o){S.mv.push({id:uid(),t:Date.now(),type:'annul',of:'paf',rev:o.id,acc:o.acc,cur:o.cur,m:-o.m,taux:o.taux,ref:o.ref,note:'Annulation achat : '+mo});o.ann=true});
-    ac.items.forEach(function(i){var p=S.p.find(function(x){return x.id===i.pid});if(p){p.qte-=i.qte;S.sm.push({id:uid(),t:Date.now(),pid:p.id,nom:p.nom,q:-i.qte,type:'annulA',motif:mo,cout:i.cout})}});
+    S.mv.filter(function(e){return e.ref===ac.id&&e.type==='paf'&&!e.ann}).forEach(function(o){S.mv.push({u:who(),ur:ident().ur,uc:ident().uc,id:uid(),t:Date.now(),type:'annul',of:'paf',rev:o.id,acc:o.acc,cur:o.cur,m:-o.m,taux:o.taux,ref:o.ref,note:'Annulation achat : '+mo});o.ann=true});
+    ac.items.forEach(function(i){var p=S.p.find(function(x){return x.id===i.pid});if(p){p.qte-=i.qte;S.sm.push({u:who(),ur:ident().ur,uc:ident().uc,id:uid(),t:Date.now(),pid:p.id,nom:p.nom,q:-i.qte,type:'annulA',motif:mo,cout:i.cout})}});
     aud('Annulation achat',ac.frn+' '+fmt(ac.total)+' : '+mo);ac.annul=true;save();toast('Achat annulé, stock corrigé');R();
   },'Les paiements seront remboursés et le stock corrigé.');
 }
@@ -439,14 +439,17 @@ function vAchats(){
   la.forEach(function(a){h+='<div class="row"><span>'+esc(a.frn)+'<br><span class="mut">'+new Date(a.t).toLocaleDateString('fr-FR')+' \u2022 '+a.items.length+' ligne(s)</span></span><span style="text-align:right"><b>'+fmt(a.total)+'</b><br>'+(a.annul?'<span class="mut">annulé</span>':'<button class="s" onclick="annuleAchat(\''+a.id+'\')">Annuler</button>')+'</span></div>'});
   return h+'</div>';
 }
-var RL={prop:'Propriétaire',resp:'Gérant',caisse:'Caissier',vend:'Vendeur'},LR={'Gérant':'resp','Caissier':'caisse','Vendeur':'vend'};
+var RL={prop:'Propriétaire',resp:'Gérant',caisse:'Caissière',vend:'Vendeur'},LR={'Gérant':'resp','Caissier':'caisse','Vendeur':'vend'};
 var TR={prop:['home','sell','stock','ach','cmd','arg','more'],resp:['home','sell','stock','ach','cmd','arg','more'],caisse:['home','sell','cmd','arg','more'],vend:['sell','stock']};
 var RP={prop:{adm:1,stk:1,usr:1,biz:1},resp:{adm:1,stk:1},caisse:{},vend:{}};
 function eqMember(){return typeof EQ!=='undefined'&&EQ&&EQ.token&&EQ.role&&EQ.role!=='prop'}
 function ok(x){if(eqMember())return !!(RP[EQ.role]&&RP[EQ.role][x]);return !!(CU&&RP[CU.role]&&RP[CU.role][x])}
 function hp(p){var h=5381,t='espoir|'+p+'|v1';for(var r=0;r<800;r++)for(var i=0;i<t.length;i++)h=((h<<5)+h+t.charCodeAt(i))|0;return h.toString(36)}
 function who(){return (typeof EQ!=='undefined'&&EQ&&EQ.membre)?EQ.membre:(CU?CU.nom:'')}
-function aud(act,det){S.au.push({id:uid(),t:Date.now(),u:who(),act:act,det:det||''});if(S.au.length>2000)S.au.shift()}
+function ident(){var n=who(),r='',k='';if(typeof EQ!=='undefined'&&EQ&&EQ.token){r=EQ.role||'';k=String(EQ.membre_id||EQ.id||EQ.token||'')}else if(CU){r=CU.role||'';k=String(CU.id||'')}var h=5381;for(var i=0;i<k.length;i++)h=((h<<5)+h+k.charCodeAt(i))|0;var code=k?('M-'+Math.abs(h).toString(36).toUpperCase().slice(0,4).padStart(4,'0')):'';return{u:n,ur:r,uc:code}}
+function stamp(o){var i=ident();o.u=i.u;o.ur=i.ur;o.uc=i.uc;return o}
+function byLab(x){if(!x||!x.u)return '';return x.u+(x.ur?' ('+(RL[x.ur]||x.ur)+(x.uc?' '+x.uc:'')+')':'')}
+function aud(act,det){S.au.push(stamp({id:uid(),t:Date.now(),u:who(),act:act,det:det||''}));if(S.au.length>2000)S.au.shift()}
 function bump(){clearTimeout(idle);if(CU)idle=setTimeout(lock,300000)}
 function lock(){if(DEMO)return toast('Verrouillage désactivé en mode démonstration');if(CU){aud('Verrouillage','');save()}CU=null;R()}
 function vPin0(){return'<div class="card"><h2>Protégez votre activité</h2><p class="mut">Créez le code PIN du propriétaire. Il sera demandé à chaque ouverture.</p><label>Votre nom</label><input id="p0n" value="'+esc(S.biz.resp||'')+'"><label>Code PIN (4 à 6 chiffres)</label><input id="p0a" type="password" inputmode="numeric" maxlength="6"><label>Confirmer le PIN</label><input id="p0b" type="password" inputmode="numeric" maxlength="6"><button class="b" onclick="savePin0()">Enregistrer</button></div>'}
@@ -486,7 +489,7 @@ function delUser(id){
 function auCard(){
   if(!ok('adm'))return'';
   var l=S.au.slice(-12).reverse();
-  return'<div class="card"><h2>Journal d\u2019audit</h2>'+(l.length?l.map(function(a){return'<div class="row"><span><b>'+esc(a.act)+'</b><br><span class="mut">'+esc(a.det)+'</span></span><span class="mut" style="text-align:right">'+esc(a.u)+'<br>'+new Date(a.t).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+'</span></div>'}).join(''):'<div class="mut">Aucun événement.</div>')+'</div>';
+  return'<div class="card"><h2>Journal d\u2019audit</h2>'+(l.length?l.map(function(a){return'<div class="row"><span><b>'+esc(a.act)+'</b><br><span class="mut">'+esc(a.det)+'</span></span><span class="mut" style="text-align:right">'+esc(byLab(a))+'<br>'+new Date(a.t).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+'</span></div>'}).join(''):'<div class="mut">Aucun événement.</div>')+'</div>';
 }
 function clCard(){
   var l=S.cl.slice(-4).reverse();
@@ -505,7 +508,7 @@ function clot(){
   if(isNaN(r)||r<0)return toast('Entrez le solde compté');
   var e=Math.round((r-t)*100)/100,m=$('clm').value.trim();
   if(e!==0&&!m)return toast('Justifiez l\u2019écart');
-  var id=uid();S.cl.push({id:id,t:Date.now(),u:who(),acc:a.id,theo:t,reel:r,ec:e,motif:m});
+  var id=uid();S.cl.push(stamp({id:id,t:Date.now(),u:who(),acc:a.id,theo:t,reel:r,ec:e,motif:m}));
   if(e!==0)post('ecart',a.id,e,id,m);
   aud('Clôture de caisse',lab(a)+' \u2022 écart '+fa(e,a.cur)+(m?' : '+m:''));save();toast(e===0?'Caisse clôturée : juste':'Caisse clôturée, écart enregistré');R();if(ok('biz')&&!(S.lx&&isToday(S.lx)))yes('Sauvegarde du soir','Envoyer maintenant la sauvegarde chiffrée sur votre WhatsApp ?',exportFile,'Envoyer');
 }
@@ -533,7 +536,7 @@ function recu(id){
   v.items.forEach(function(i){l.push(i.nom+' \u00d7 '+(i.ql||i.qte)+' = '+rtx(i.prix*i.qte,v.taux))});
   l.push('','Total : '+rtx(v.total,v.taux),'Payé : '+rtx(paid(v),v.taux));
   if(due(v)>=1)l.push('Reste à payer : '+rtx(due(v),v.taux));
-  l.push('','Merci de votre confiance.');shareT(l.join('\n'));
+  if(v.u)l.push('','Vendu par : '+byLab(v));l.push('','Merci de votre confiance.');shareT(l.join('\n'));
 }
 function recuO(id){
   var o=S.od.find(function(x){return x.id===id});if(!o)return;
@@ -541,7 +544,7 @@ function recuO(id){
   o.items.forEach(function(i){l.push(i.nom+' \u00d7 '+i.qte+' = '+rtx(i.prix*i.qte,o.taux))});
   l.push('','Total : '+rtx(o.total,o.taux),'Acompte reçu : '+rtx(oPaid(o),o.taux),'Reste à payer : '+rtx(oDue(o),o.taux));
   if(o.liv)l.push('Livraison prévue : '+new Date(o.liv).toLocaleDateString('fr-FR'));
-  l.push('','Merci de votre confiance.');shareT(l.join('\n'));
+  if(o.u)l.push('','Commande prise par : '+byLab(o));l.push('','Merci de votre confiance.');shareT(l.join('\n'));
 }
 function appCard(){return'<div class="card"><h2>Application</h2><div class="mut">ESPOIR Finance v2.0 \u2022 '+licShort()+'</div>'+(ok('biz')?'<button class="b" onclick="go(\'lic\')">Abonnement</button>':'')+'<button class="b" onclick="installApp()">Installer sur l\u2019écran d\u2019accueil</button><button class="b" onclick="shareWA(usageTxt())">Envoyer le rapport d\u2019usage</button><button class="b" onclick="adminMsg()">Écrire à l\u2019administration (WhatsApp)</button></div>'}
 function installApp(){
@@ -568,7 +571,7 @@ function saveO(){
   if(!cl)return toast('Entrez le nom du client');
   if(rf>t+1)return toast('L\u2019acompte dépasse le total');
   var o={id:uid(),t:Date.now(),client:cl,cid:ensureClient(cl,ocm.tel.trim()),tel:ocm.tel.trim(),liv:ocm.dt,items:oc,total:t,st:'en',taux:S.taux,u:who()};
-  S.od.push(o);if(r>0)post('aco',a.id,r,o.id,'Acompte '+cl);
+  stamp(o);S.od.push(o);if(r>0)post('aco',a.id,r,o.id,'Acompte '+cl);
   aud('Commande',cl+' '+fmt(t)+' \u2022 acompte '+fa(r,a.cur));oc=[];ocm={};save();toast('Commande enregistrée');R();
   yes('Commande enregistrée','Envoyer le reçu au client par WhatsApp ?',function(){recuO(o.id)},'Envoyer le reçu');
 }
@@ -588,7 +591,7 @@ function livrer(id){
     var rf=r*(a.cur==='USD'?S.taux:1),d=oDue(o);if(d-rf<1||rf>d){r=tc(d,a.cur)}
     var vt={id:uid(),t:Date.now(),items:o.items.map(function(i){return{pid:i.pid,nom:i.nom,qte:i.qte,prix:i.prix,cat:i.prix,cout:i.cout||0}}),total:o.total,client:o.client,cid:o.cid||ensureClient(o.client,o.tel),taux:S.taux,u:who(),ord:o.id};
     vt.items.forEach(function(i){var p=S.p.find(function(x){return x.id===i.pid});if(p&&!p.svc)p.qte-=i.qte});
-    S.v.push(vt);if(r>0)post('enc',a.id,r,vt.id,'Livraison '+o.client);
+    stamp(vt);S.v.push(vt);if(r>0)post('enc',a.id,r,vt.id,'Livraison '+o.client);
     o.st='livree';o.sid=vt.id;aud('Livraison',o.client+' '+fmt(o.total));save();toast(due(vt)>=1?'Livrée : reste enregistré en créance':'Commande livrée et soldée');R();
     yes('Commande livrée','Envoyer le reçu final par WhatsApp ?',function(){recu(vt.id)},'Envoyer le reçu');
   },'Reste à payer : '+fmt(oDue(o))+'. Si le client ne solde pas tout, le reste devient une créance.');
@@ -597,7 +600,7 @@ function annuleCmd(id){
   var o=S.od.find(function(x){return x.id===id});if(!o||o.st!=='en')return;
   ask('Annuler la commande : '+o.client,[{l:'Motif de l\u2019annulation'}],function(v){
     var mo=v[0].trim();if(!mo)return toast('Motif obligatoire');
-    S.mv.filter(function(e){return e.ref===o.id&&e.type==='aco'&&!e.ann}).forEach(function(x){S.mv.push({id:uid(),t:Date.now(),type:'annul',of:'aco',rev:x.id,acc:x.acc,cur:x.cur,m:-x.m,taux:x.taux,ref:x.ref,note:'Annulation commande : '+mo});x.ann=true});
+    S.mv.filter(function(e){return e.ref===o.id&&e.type==='aco'&&!e.ann}).forEach(function(x){S.mv.push({u:who(),ur:ident().ur,uc:ident().uc,id:uid(),t:Date.now(),type:'annul',of:'aco',rev:x.id,acc:x.acc,cur:x.cur,m:-x.m,taux:x.taux,ref:x.ref,note:'Annulation commande : '+mo});x.ann=true});
     o.st='annulee';aud('Annulation commande',o.client+' : '+mo);save();toast('Commande annulée, acomptes remboursés');R();
   },'Les acomptes reçus seront remboursés (écritures inverses).');
 }
@@ -894,7 +897,7 @@ function vStk(){
 }
 function applyCount(){
   var mo=$('cm').value,n=0;
-  S.p.forEach(function(p){var el=$('cq_'+p.id);if(!el)return;var c=nf(el.value);if(isNaN(c)||c<0||c===p.qte)return;var e=c-p.qte;S.sm.push({id:uid(),t:Date.now(),pid:p.id,nom:p.nom,q:e,type:'inv',motif:mo,cout:p.cout});p.qte=c;n++});
+  S.p.forEach(function(p){var el=$('cq_'+p.id);if(!el)return;var c=nf(el.value);if(isNaN(c)||c<0||c===p.qte)return;var e=c-p.qte;S.sm.push({u:who(),ur:ident().ur,uc:ident().uc,id:uid(),t:Date.now(),pid:p.id,nom:p.nom,q:e,type:'inv',motif:mo,cout:p.cout});p.qte=c;n++});
   S.cnt=dk();aud('Point du stock',n+' écart(s) \u2022 '+mo);save();toast(n?n+' écart(s) enregistré(s)':'Stock conforme : point du jour validé');R();
 }
 var CATS=['Loyer','Salaires','Transport','Électricité et groupe','Eau','Taxes et impôts','Emballage','Sécurité','Frais bancaires et Mobile Money','Divers'];
@@ -1057,7 +1060,7 @@ function vArgent(){
   if(!l.length)h+='<div class="card mut">Aucun mouvement.</div>';
   else h+='<div class="card">'+l.map(function(e){
     var a=acc(e.acc),can=!e.ann&&e.type!=='annul';
-    return'<div class="row"><span><b>'+TY[e.type]+'</b> '+(e.ann?'<span class="mut">(annulé)</span>':'')+'<br><span class="mut">'+new Date(e.t).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+' \u2022 '+esc(lab(a))+(e.note?' \u2022 '+esc(e.note):'')+'</span></span><span style="text-align:right"><b class="'+(e.m<0?'neg':'pos')+'">'+fa(e.m,e.cur)+'</b>'+(can?'<br><button class="s" onclick="annule(\''+e.id+'\')">Annuler</button>':'')+'</span></div>'}).join('')+'</div>';
+    return'<div class="row"><span><b>'+TY[e.type]+'</b> '+(e.ann?'<span class="mut">(annulé)</span>':'')+'<br><span class="mut">'+new Date(e.t).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+' \u2022 '+esc(lab(a))+(e.note?' \u2022 '+esc(e.note):'')+(e.u?'<br>par '+esc(byLab(e)):'')+'</span></span><span style="text-align:right"><b class="'+(e.m<0?'neg':'pos')+'">'+fa(e.m,e.cur)+'</b>'+(can?'<br><button class="s" onclick="annule(\''+e.id+'\')">Annuler</button>':'')+'</span></div>'}).join('')+'</div>';
   return h+clCard();
 }
 function tog(){
@@ -1089,7 +1092,7 @@ function annule(id){
   if(!e||e.ann||e.type==='annul')return;
   var run=function(mo){
     var g=e.type==='trf'?S.mv.filter(function(x){return x.ref===e.ref&&x.type==='trf'&&!x.ann}):[e];
-    g.forEach(function(o){S.mv.push({id:uid(),t:Date.now(),type:'annul',of:o.type,rev:o.id,acc:o.acc,cur:o.cur,m:-o.m,taux:o.taux,ref:o.ref,cat:o.cat,note:'Annulation : '+mo,u:who()});o.ann=true});
+    g.forEach(function(o){S.mv.push({u:who(),ur:ident().ur,uc:ident().uc,id:uid(),t:Date.now(),type:'annul',of:o.type,rev:o.id,acc:o.acc,cur:o.cur,m:-o.m,taux:o.taux,ref:o.ref,cat:o.cat,note:'Annulation : '+mo,u:who(),ur:ident().ur,uc:ident().uc});o.ann=true});
     aud('Annulation',TY[e.type]+' : '+mo);save();toast('Opération annulée (écriture inverse créée)');R();
   };
   if(Date.now()-e.t<6e5&&e.u===who())return yes('Annuler cette opération ?','Vous l\u2019avez saisie il y a moins de 10 minutes : annulation sans motif.',function(){run('Erreur de saisie')},'Annuler l\u2019opération');
@@ -1098,8 +1101,8 @@ function annule(id){
 function annuleVente(id){
   var v=S.v.find(function(x){return x.id===id});if(!v||v.annul)return;
   var run=function(mo){
-    S.mv.filter(function(e){return((e.ref===v.id&&e.type==='enc')||(v.ord&&e.ref===v.ord&&e.type==='aco'))&&!e.ann}).forEach(function(o){S.mv.push({id:uid(),t:Date.now(),type:'annul',of:o.type,rev:o.id,acc:o.acc,cur:o.cur,m:-o.m,taux:o.taux,ref:o.ref,note:'Annulation vente : '+mo,u:who()});o.ann=true});
-    v.items.forEach(function(i){var p=S.p.find(function(x){return x.id===i.pid});if(p&&!p.svc){p.qte+=i.qte;S.sm.push({id:uid(),t:Date.now(),pid:p.id,nom:p.nom,q:i.qte,type:'annulV',motif:mo,cout:i.cout})}});
+    S.mv.filter(function(e){return((e.ref===v.id&&e.type==='enc')||(v.ord&&e.ref===v.ord&&e.type==='aco'))&&!e.ann}).forEach(function(o){S.mv.push({u:who(),ur:ident().ur,uc:ident().uc,id:uid(),t:Date.now(),type:'annul',of:o.type,rev:o.id,acc:o.acc,cur:o.cur,m:-o.m,taux:o.taux,ref:o.ref,note:'Annulation vente : '+mo,u:who(),ur:ident().ur,uc:ident().uc});o.ann=true});
+    v.items.forEach(function(i){var p=S.p.find(function(x){return x.id===i.pid});if(p&&!p.svc){p.qte+=i.qte;S.sm.push({u:who(),ur:ident().ur,uc:ident().uc,id:uid(),t:Date.now(),pid:p.id,nom:p.nom,q:i.qte,type:'annulV',motif:mo,cout:i.cout})}});
     aud('Annulation vente',fmt(v.total)+' : '+mo);v.annul=true;v.motif=mo;save();toast('Vente annulée, stock rétabli');R();
   };
   if(Date.now()-v.t<6e5&&v.u===who())return yes('Annuler cette vente ?','Vous l\u2019avez enregistrée il y a moins de 10 minutes : annulation sans motif. Les paiements seront remboursés et le stock rétabli.',function(){run('Erreur de saisie')},'Annuler la vente');
@@ -1109,7 +1112,7 @@ function annuleVente(id){
 var EQ=null;try{EQ=JSON.parse(localStorage.getItem('espoir_equipe'))}catch(e){}
 function eqSave(){try{localStorage.setItem('espoir_equipe',JSON.stringify(EQ))}catch(e){}}
 function eqCard(){
- if(EQ&&EQ.token){var inv=EQ.role==='prop'?"<label>Inviter un membre : nom</label><input id=\"eqn\"><label>Rôle</label><select id=\"eqr\"><option value=\"resp\">Gérant</option><option value=\"caisse\">Caisse</option><option value=\"vend\">Vendeur</option></select><button class=\"b\" onclick=\"eqInvite()\">Créer le code d'invitation</button><p class=\"mut\">Un code par personne. Répétez pour chaque vendeur ou caissière supplémentaire : nombre de membres illimité, chacun avec son nom et son rôle.</p>":'<p class="mut">Seul le propriétaire peut inviter un membre.</p>';return '<div class="card"><h2>👥 ÉQUIPE connectée • sync v3</h2><div class="mut">Activité</div><b>'+esc(EQ.nom||'')+'</b><div class="mut" style="margin-top:8px">Code Activité</div><div class="big" style="font-size:24px;font-family:monospace">'+esc(EQ.code_activite||'')+'</div><p class="mut">'+'Membre : <b>'+esc(EQ.membre||'')+'</b> — rôle : '+({prop:'Propriétaire',resp:'Gérant',caisse:'Caissière',vend:'Vendeur'}[EQ.role]||EQ.role||'')+'</p>'+inv+'<div id="eqout" style="margin-top:10px"></div><button class="b" onclick="eqSync()">Tester la synchronisation</button><button class="s" style="margin-top:10px" onclick="EQ=null;eqSave();R()">Quitter ÉQUIPE sur ce téléphone</button></div>';}
+ if(EQ&&EQ.token){var inv=EQ.role==='prop'?"<label>Inviter un membre : nom</label><input id=\"eqn\"><label>Rôle</label><select id=\"eqr\"><option value=\"resp\">Gérant</option><option value=\"caisse\">Caisse</option><option value=\"vend\">Vendeur</option></select><button class=\"b\" onclick=\"eqInvite()\">Créer le code d'invitation</button><p class=\"mut\">Un code par personne. Répétez pour chaque vendeur ou caissière supplémentaire : nombre de membres illimité, chacun avec son nom et son rôle.</p>":'<p class="mut">Seul le propriétaire peut inviter un membre.</p>';return '<div class="card"><h2>👥 ÉQUIPE connectée • sync v3</h2><div class="mut">Activité</div><b>'+esc(EQ.nom||'')+'</b><div class="mut" style="margin-top:8px">Code Activité</div><div class="big" style="font-size:24px;font-family:monospace">'+esc(EQ.code_activite||'')+'</div><p class="mut">'+'Membre : <b>'+esc(EQ.membre||'')+'</b> — rôle : '+({prop:'Propriétaire',resp:'Gérant',caisse:'Caissière',vend:'Vendeur'}[EQ.role]||EQ.role||'')+' • code '+esc(ident().uc)+'</p>'+inv+'<div id="eqout" style="margin-top:10px"></div><button class="b" onclick="eqSync()">Tester la synchronisation</button><button class="s" style="margin-top:10px" onclick="EQ=null;eqSave();R()">Quitter ÉQUIPE sur ce téléphone</button></div>';}
  return '<div class="card"><h2>👥 ÉQUIPE — plusieurs téléphones</h2><p class="mut">Propriétaire : créez votre activité. Membre invité : rejoignez avec les codes reçus.</p><label>Votre PIN propriétaire (4 chiffres minimum)</label><input id="eqpin" type="password" inputmode="numeric"><button class="b" onclick="eqCreate()">Créer mon activité ÉQUIPE</button><hr style="border:0;border-top:1px solid var(--line);margin:16px 0"><label>Code Activité (EF-…)</label><input id="eqcode"><label>Code d\u2019invitation (INV-…)</label><input id="eqinv"><label>Votre PIN personnel</label><input id="eqjpin" type="password" inputmode="numeric"><button class="b" onclick="eqJoin()">Rejoindre l\u2019activité</button><div id="eqout" style="margin-top:10px"></div></div>';
 }
 function eqErr(e){var o=$('eqout');if(o)o.innerHTML='<b class="neg">Échec : '+esc(e&&e.message||e)+'</b>';toast('Échec ÉQUIPE')}
@@ -1134,9 +1137,9 @@ function vPlus(){
   if(!dl.length)h+='<div class="mut">Aucune créance en cours.</div>';
   dl.forEach(function(v){h+='<div style="padding:9px 0;border-bottom:1px solid var(--line)"><div class="row" style="border:0;padding:0"><span><b>'+esc(v.client)+'</b><br><span class="mut">'+new Date(v.t).toLocaleDateString('fr-FR')+' \u2022 Total '+fmt(v.total)+' \u2022 Payé '+fmt(paid(v))+'</span></span><b class="neg">'+fmt(due(v))+'</b></div><div style="display:flex;gap:6px;margin-top:6px"><input id="da_'+v.id+'" type="number" inputmode="decimal" style="width:34%" value="'+tc(due(v),a0.cur)+'"><select id="dc_'+v.id+'" style="width:42%" onchange="preDebt(\''+v.id+'\')">'+opts()+'</select><button class="s" onclick="pay(\''+v.id+'\')">Encaisser</button></div></div>'});
   h+='</div><div class="card"><h2>Dernières ventes</h2>';
-  var vs=S.v.filter(function(v){return!v.ouv}).slice(-6).reverse();
+  var vs=S.v.filter(function(v){return!v.ouv}).slice(-10).reverse();
   if(!vs.length)h+='<div class="mut">Aucune vente.</div>';
-  vs.forEach(function(v){h+='<div class="row"><span>'+esc(v.client)+(v.u?' <span class="mut">• par '+esc(v.u)+'</span>':'')+'<br><span class="mut">'+new Date(v.t).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+'</span></span><span style="text-align:right"><b>'+fmt(v.total)+'</b><br><button class="s" onclick="recu(\''+v.id+'\')">Reçu</button> '+(v.annul?'<span class="mut">annulée</span>':'<button class="s" onclick="annuleVente(\''+v.id+'\')">Annuler</button>')+'</span></div>'});
+  vs.forEach(function(v){h+='<div class="row"><span>'+esc(v.client)+(v.items&&v.items.length?'<br><span class="mut">'+esc(v.items.map(function(i){return i.nom+' × '+(i.ql||i.qte)}).join(', '))+'</span>':'')+(v.u?'<br><span class="mut">Vendu par '+esc(byLab(v))+'</span>':'')+'<br><span class="mut">'+new Date(v.t).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+'</span></span><span style="text-align:right"><b>'+fmt(v.total)+'</b><br><button class="s" onclick="recu(\''+v.id+'\')">Reçu</button> '+(v.annul?'<span class="mut">annulée</span>':'<button class="s" onclick="annuleVente(\''+v.id+'\')">Annuler</button>')+'</span></div>'});
   h+='</div><div class="card"><h2>Taux du jour</h2><label>1 USD = ? FC</label><input type="number" inputmode="numeric" value="'+S.taux+'" onchange="S.taux=parseFloat(this.value)||S.taux;S.txd=dk();aud(\'Taux du jour\',this.value);save();toast(\'Taux mis à jour\');R()"><p class="mut">Chaque opération garde le taux du moment où elle a été saisie.</p></div>'+
   '<div class="card"><h2>Comptes</h2>'+S.acc.map(function(a){return'<div class="row"><span>'+esc(lab(a))+'</span><b>'+fa(bal(a),a.cur)+'</b></div>'}).join('')+'<label>Nouveau compte</label><input id="an" placeholder="Ex : Airtel Money, Banque"><label>Devise</label><select id="ad"><option>FC</option><option>USD</option></select><button class="b" onclick="addAcc()">Ajouter le compte</button></div>'+
   (eqMember()?'':'<div class="card"><h2>Sauvegarde</h2><p class="mut">Chaque jour, envoyez un fichier de sauvegarde à votre WhatsApp : c\u2019est votre assurance.</p><button class="b" style="margin-top:0" onclick="exportFile()">Envoyer la sauvegarde chiffrée</button><button class="b" onclick="rappelICS()">Rappel quotidien à 20 h 00 (agenda)</button><button class="b" onclick="bk()">Copier la sauvegarde (texte)</button><label>Importer un fichier</label><input type="file" onchange="impFile(this)"><label>Restaurer</label><textarea id="rs" placeholder="Collez ici une sauvegarde"></textarea><button class="b" onclick="rest()">Restaurer</button></div>')+(ok('adm')?ouvCard()+diagCard()+secCard():'')+cloudCard()+appCard()+(ok('usr')?usrCard()+resetCard()+demoCard():'')+(eqMember()&&EQ.role!=='resp'?'':auCard());
