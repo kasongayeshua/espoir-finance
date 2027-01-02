@@ -78,7 +78,7 @@ var DEMO=false,REAL=null,REALCU=null,DP=null,CU=null,LK={n:0,t:0},idle,MD=null,S
 function init(){return{taux:2265,dev:'FC',acc:[{id:'a1',nom:'Caisse',cur:'FC'},{id:'a2',nom:'Caisse',cur:'USD'},{id:'a3',nom:'Mobile Money',cur:'FC'}],p:[],v:[],mv:[],biz:null,fr:[],ac:[],sm:[],us:[],au:[],cl:[],od:[],cs:[]}}
 function norm(){if(S.p)S.p.forEach(function(p,i){if(!p.code)p.code='P'+String(i+1).padStart(3,'0')});S.cs=S.cs||[];S.od=S.od||[];S.us=S.us||[];S.au=S.au||[];S.cl=S.cl||[];S.fr=S.fr||[];S.ac=S.ac||[];S.sm=S.sm||[]}
 function db(m,f){try{var r=indexedDB.open('espoir_v03',1);r.onupgradeneeded=function(){r.result.createObjectStore('k')};r.onsuccess=function(){f(r.result.transaction('k',m).objectStore('k'))};r.onerror=function(){f(null)}}catch(e){f(null)}}
-function save(){if(DEMO)return;if(!LOADED)return;if(L)saveL();bkSoon();S._t=Date.now();var j=JSON.stringify(S);db('readwrite',function(s){if(s){s.put(j,'s');try{s.put(j,'snap-'+dk())}catch(e){}}});try{localStorage.setItem(KEY,j)}catch(e){}}
+function save(){if(DEMO)return;if(!LOADED)return;if(L)saveL();bkSoon();S._t=Date.now();var j=JSON.stringify(S);db('readwrite',function(s){if(s){s.put(j,'s');try{s.put(j,'snap-'+dk())}catch(e){}}});try{localStorage.setItem(KEY,j)}catch(e){}if(typeof eqSoon==='function')eqSoon()}
 var LOADED=false,CORR=0,LSRC='',PST='?';
 function pj(t){try{var o=JSON.parse(t);return o&&o.mv&&o.p?o:null}catch(e){return null}}
 function dk(t){var d=new Date(t||Date.now());return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}
@@ -1119,18 +1119,40 @@ function eqErr(e){var o=$('eqout');if(o)o.innerHTML='<b class="neg">Échec : '+e
 async function eqCreate(){try{var pin=$('eqpin').value.trim();if(pin.length<4)return toast('PIN trop court');toast('Création…');EQ=await sb('equipe_create',{p_nom:S.biz.nom,p_type:S.biz.type,p_proprietaire:S.biz.resp||CU.nom,p_telephone:S.biz.tel||'',p_pin:pin});eqSave();toast('Activité ÉQUIPE créée');R()}catch(e){eqErr(e)}}
 async function eqJoin(){try{EQ=await sb('equipe_join',{p_code_activite:$('eqcode').value.trim().toUpperCase(),p_code_invitation:$('eqinv').value.trim().toUpperCase(),p_pin:$('eqjpin').value.trim()});eqSave();toast('Bienvenue dans l\u2019équipe');R()}catch(e){eqErr(e)}}
 async function eqInvite(){try{var n=$('eqn').value.trim();if(!n)return toast('Écrivez le nom');var r=await sb('equipe_invite',{p_token:EQ.token,p_nom:n,p_role:$('eqr').value});$('eqout').innerHTML='<div class="mut">Code d\u2019invitation pour '+esc(r.nom)+'</div><div class="big" style="font-size:24px;font-family:monospace">'+esc(r.code_invitation)+'</div><p class="mut">Donnez aussi le Code Activité '+esc(EQ.code_activite)+'. Valable 7 jours, une seule fois.</p>'}catch(e){eqErr(e)}}
-function eqMerge(d){var add=0;['v','mv','cl','fr','au','od'].forEach(function(k){if(!Array.isArray(d[k]))return;S[k]=S[k]||[];var ids={};S[k].forEach(function(x){ids[x.id]=1});d[k].forEach(function(x){if(x&&x.id&&!ids[x.id]){S[k].push(x);add++}})});if(Array.isArray(d.p)){var pm={};S.p.forEach(function(x){pm[x.id]=x});d.p.forEach(function(x){if(!x||!x.id)return;if(!pm[x.id]){S.p.push(x);add++}else if(x.q!==undefined)pm[x.id].qte=x.qte})}return add}
-async function eqSync(silent){try{
+function eqMerge(d,fromProp){var add=0;var pm={};S.p.forEach(function(x){pm[x.id]=x});
+if(Array.isArray(d.p))d.p.forEach(function(x){if(!x||!x.id)return;if(!pm[x.id]){S.p.push(x);pm[x.id]=x;add++}else{var p=pm[x.id];['nom','code','cout','vente','seuil','svc','ua','k'].forEach(function(f){if(x[f]!==undefined)p[f]=x[f]});if(fromProp&&EQ.role!=='prop'&&x.qte!==undefined)p.qte=x.qte}});
+function adj(items,sign){(items||[]).forEach(function(i){var p=pm[i.pid];if(p&&!p.svc)p.qte+=sign*(i.qte||0)})}
+['v','mv','cl','fr','au','od','ac','sm'].forEach(function(k){if(!Array.isArray(d[k]))return;S[k]=S[k]||[];var ids={};S[k].forEach(function(x){ids[x.id]=x});
+d[k].forEach(function(x){if(!x||!x.id)return;var cur=ids[x.id];
+if(!cur){S[k].push(x);add++;
+ if(!fromProp||EQ.role==='prop'){
+  if(k==='v'&&!x.ouv&&!x.annul)adj(x.items,-1);
+  if(k==='ac'&&!x.ouv)adj(x.items,1);
+  if(k==='sm'&&(x.type==='perte'||x.type==='inv'||(x.type==='achat'&&x.motif==='Entrée directe'))){var p=pm[x.pid];if(p)p.qte+=x.q||0}
+ }
+}else{
+ if(k==='v'&&x.annul&&!cur.annul){cur.annul=x.annul;if(!fromProp||EQ.role==='prop')adj(cur.items,1);add++}
+ if(k==='mv'&&x.ann&&!cur.ann){cur.ann=true;add++}
+ if(k==='od'&&x.st&&x.st!==cur.st){cur.st=x.st;cur.sid=x.sid;add++}
+}})});
+return add}
+var EQBUSY=false,EQTMR=null;
+async function eqSync(silent){if(EQBUSY||!EQ||!EQ.token)return;EQBUSY=true;try{
 var KEYS=['p','v','mv','acc','cl','fr','ac','sm','au','od','biz','taux','dev'];
 var r=await sb('equipe_pull',{p_token:EQ.token,p_after:0})||[];
-var snaps=r.filter(function(e){return e.type==='snapshot'&&e.payload&&e.payload.data&&e.payload.membre!==EQ.membre});
+var snaps=r.filter(function(e){return e.type==='snapshot'&&e.payload&&e.payload.data&&e.payload.membre!==EQ.membre&&(e.payload.t||0)>(S._eqt||0)}).sort(function(a,b){return a.payload.t-b.payload.t});
 var added=0;
-if(snaps.length){var last=snaps[snaps.length-1];if((last.payload.t||0)>(S._eqt||0)){if(EQ.role!=='prop'&&!S.v.length&&!S.p.length){KEYS.forEach(function(k){if(last.payload.data[k]!==undefined)S[k]=last.payload.data[k]})}else added=eqMerge(last.payload.data);S._eqt=last.payload.t;norm();save();R()}}
+for(var si=0;si<snaps.length;si++){var sn=snaps[si];
+ if(EQ.role!=='prop'&&!S.v.length&&!S.p.length){KEYS.forEach(function(k){if(sn.payload.data[k]!==undefined)S[k]=sn.payload.data[k]})}
+ else added+=eqMerge(sn.payload.data,sn.payload.role==='prop');
+ S._eqt=Math.max(S._eqt||0,sn.payload.t||0)}
+if(snaps.length){norm();save();R()}
 var d={};KEYS.forEach(function(k){d[k]=S[k]});
-await sb('equipe_push',{p_token:EQ.token,p_event_id:'snap-'+Date.now(),p_type:'snapshot',p_payload:{membre:EQ.membre,t:Date.now(),data:d}});
+await sb('equipe_push',{p_token:EQ.token,p_event_id:'snap-'+Date.now(),p_type:'snapshot',p_payload:{membre:EQ.membre,role:EQ.role,t:Date.now(),data:d}});
 if(added||!silent)toast(added?('Synchronisation OK : '+added+' nouveauté(s) reçue(s)'):'Synchronisation OK — données envoyées')
-}catch(e){eqErr(e)}}
-setInterval(function(){if(typeof EQ!=='undefined'&&EQ&&EQ.token&&navigator.onLine)eqSync(1)},60000);document.addEventListener('visibilitychange',function(){if(!document.hidden&&typeof EQ!=='undefined'&&EQ&&EQ.token)eqSync(1)});
+}catch(e){if(!silent)eqErr(e)}EQBUSY=false}
+function eqSoon(){if(EQBUSY||typeof EQ==='undefined'||!EQ||!EQ.token||!navigator.onLine)return;clearTimeout(EQTMR);EQTMR=setTimeout(function(){eqSync(1)},4000)}
+setInterval(function(){if(typeof EQ!=='undefined'&&EQ&&EQ.token&&navigator.onLine)eqSync(1)},30000);window.addEventListener('online',function(){eqSoon()});document.addEventListener('visibilitychange',function(){if(!document.hidden&&typeof EQ!=='undefined'&&EQ&&EQ.token)eqSync(1)});
 function vPlus(){
   var dl=S.v.filter(function(v){return due(v)>=1}),a0=S.acc[0];
   var h=bizCard()+eqCard()+'<div class="card"><h2>Créances clients</h2>';
