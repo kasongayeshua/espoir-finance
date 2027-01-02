@@ -126,7 +126,7 @@ function lab(a){return a.nom+' ('+a.cur+')'}
 function fc(e){return e.cur==='USD'?e.m*e.taux:e.m}
 function bal(a){return S.mv.reduce(function(s,e){return e.acc===a.id?s+e.m:s},0)}
 function kind(e){return e.type==='annul'?e.of:e.type}
-function post(type,a,m,ref,note){S.mv.push({u:CU?CU.nom:'',id:uid(),t:Date.now(),type:type,acc:a,cur:acc(a).cur,m:m,taux:S.taux,ref:ref||'',note:note||''})}
+function post(type,a,m,ref,note){S.mv.push({u:who(),id:uid(),t:Date.now(),type:type,acc:a,cur:acc(a).cur,m:m,taux:S.taux,ref:ref||'',note:note||''})}
 function paid(v){return S.mv.reduce(function(s,e){return((e.ref===v.id&&kind(e)==='enc')||(v.ord&&e.ref===v.ord&&kind(e)==='aco'))?s+fc(e):s},0)}
 function due(v){if(v.annul)return 0;var d=v.total-paid(v);return d<dust()?0:d}
 function opts(sel){return S.acc.map(function(a){return'<option value="'+a.id+'"'+(a.id===sel?' selected':'')+'>'+esc(lab(a))+'</option>'}).join('')}
@@ -203,6 +203,19 @@ function guide(l){
  $('md').innerHTML='<div class="mb"><h2>'+t+'</h2><div style="display:flex;gap:8px;margin:10px 0"><button class="s" style="flex:1;padding:10px" onclick="guide(\'fr\')">Français</button><button class="s" style="flex:1;padding:10px" onclick="guide(\'ln\')">Lingala</button></div>'+lines.map(function(x){return '<div style="padding:9px 0;border-bottom:1px solid var(--line)"><b>'+x[0]+'</b><br><span class="mut">'+x[1]+'</span></div>'}).join('')+'<button class="b" onclick="mdx()">'+(fr?'Fermer':'Kanga')+'</button></div>';
  $('md').style.display='flex';
 }
+
+function conseil(){var c=[];
+ if(!S.p.length)c.push(['Commence par ton stock','Ajoute tes produits dans Stock : chacun reçoit un code P001, P002 pour vendre vite.','stock']);
+ var bas=S.p.filter(function(p){return !p.svc&&p.qte<=p.seuil});if(bas.length)c.push(['Stock bas : '+bas.length+' produit(s)','Exemple : '+bas[0].nom+' ('+bas[0].qte+' restant). Prépare ton achat avant la rupture.','ach']);
+ var vieux=S.v.filter(function(v){return due(v)>0&&Date.now()-v.t>7*864e5});if(vieux.length)c.push(['Créances de plus de 7 jours : '+vieux.length,'Relance ces clients aujourd hui : une petite dette oubliée devient une perte.','home']);
+ if(!S.v.some(function(v){return isToday(v.t)}))c.push(['Aucune vente enregistrée aujourd hui','Enregistre chaque vente, même petite : elle construit ta marge du mois.','sell']);
+ var j=lst();if(j.s==='essai'&&j.j<=3)c.push(['Essai : plus que '+j.j+' jour(s)','Active ton abonnement avant la fin pour ne pas être bloqué en pleine journée.','lic']);
+ if(typeof EQ==='undefined'||!EQ||!EQ.token)c.push(['Tu travailles à plusieurs ?','La formule ÉQUIPE permet à ta caissière de vendre sur son téléphone, tu vois tout chez toi.','more']);
+ c.push(['Clôture du soir','Chaque soir, compte la caisse réelle dans Argent : l écart montre les erreurs le jour même.','arg']);
+ c.push(['Sauvegarde','Envoie ta sauvegarde WhatsApp chaque semaine : téléphone perdu ne doit pas dire chiffres perdus.','more']);
+ var x=c[new Date().getDate()%c.length];
+ return '<div class="card" style="border-left:6px solid #f5a623"><h2>💡 Conseil du jour</h2><b>'+esc(x[0])+'</b><p class="mut">'+esc(x[1])+'</p><button class="b" onclick="go(\''+x[2]+'\')">Y aller</button></div>'}
+function adminMsg(){ask('Écrire à l administration',[{l:'Type',o:['Difficulté','Contrainte','Proposition','Autre']},{l:'Ton message'}],function(v){if(!v[1].trim())return toast('Écris ton message');shareWA('ESPOIR Finance v2.0 — '+v[0]+'\nActivité : '+S.biz.nom+'\nUtilisateur : '+who()+'\n'+v[1].trim())},'Le message part sur WhatsApp vers la Direction. Réponse sur ton numéro.')}
 function vHome(){
   var ca=0,mg=0,enc=0,dep=0,cr=0,tre=0,pe=0,df=0,rows='';
   S.v.forEach(function(v){if(v.annul)return;if(isToday(v.t)&&!v.ouv){ca+=v.total;v.items.forEach(function(i){mg+=(i.prix-i.cout)*i.qte})}cr+=due(v)});
@@ -210,7 +223,7 @@ function vHome(){
   S.sm.forEach(function(m){if(isToday(m.t)&&isLoss(m))pe+=lossVal(m)});S.ac.forEach(function(a){df+=dueA(a)});
   S.acc.forEach(function(a){var b=bal(a);tre+=b*(a.cur==='USD'?S.taux:1);rows+='<div class="row"><span>'+esc(lab(a))+'</span><b class="'+(b<0?'neg':'')+'">'+fa(b,a.cur)+'</b></div>'});
   var big=function(t,v,c,g,x){return'<div class="card" style="margin-bottom:10px" onclick="go(\''+g+'\')"><div class="mut">'+t+'</div><div class="big '+c+'">'+v+'</div>'+(x||'')+'</div>'};
-  var h=licBanner()+guideBtn()+big('Argent que j\u2019ai',fmt(tre),tre<0?'neg':'','arg','<details onclick="event.stopPropagation()"><summary class="mut">Détail par compte</summary>'+rows+'</details>')+big('On me doit',fmt(cr),'','cli')+big('Je dois (fournisseurs)',fmt(df),'','ach')+'<button class="b" style="font-size:20px;padding:18px;margin:0 0 12px" onclick="go(\'sell\')">🛒 Vendre</button>';
+  var h=licBanner()+conseil()+guideBtn()+big('Argent que j\u2019ai',fmt(tre),tre<0?'neg':'','arg','<details onclick="event.stopPropagation()"><summary class="mut">Détail par compte</summary>'+rows+'</details>')+big('On me doit',fmt(cr),'','cli')+big('Je dois (fournisseurs)',fmt(df),'','ach')+'<button class="b" style="font-size:20px;padding:18px;margin:0 0 12px" onclick="go(\'sell\')">🛒 Vendre</button>';
   var al=alertes();
   h+='<h2>Alertes</h2>'+(al.length?'':'<div class="card mut">Aucune alerte pour le moment.</div>');
   al.slice(0,3).forEach(function(x){h+='<div class="al'+(x[1]?' r':'')+'">'+x[0]+'</div>'});
@@ -289,7 +302,7 @@ function valider(){
     if(!c)return toast('Entrez le nom du client');
   }
   var cid=c?ensureClient(c,tel):'';
-  var v={id:uid(),t:Date.now(),items:cart,total:tot,client:c||'Comptoir',cid:cid,taux:S.taux,u:CU?CU.nom:''};
+  var v={id:uid(),t:Date.now(),items:cart,total:tot,client:c||'Comptoir',cid:cid,taux:S.taux,u:who()};
   cart.forEach(function(i){var p=S.p.find(function(x){return x.id===i.pid});if(p&&!p.svc)p.qte-=i.qte});
   S.v.push(v);
   if(r>0)post('enc',a.id,r,v.id,'Vente');
@@ -431,7 +444,8 @@ var TR={prop:['home','sell','stock','ach','cmd','arg','more'],resp:['home','sell
 var RP={prop:{adm:1,stk:1,usr:1,biz:1},resp:{adm:1,stk:1},caisse:{},vend:{}};
 function ok(x){return !!(CU&&RP[CU.role]&&RP[CU.role][x])}
 function hp(p){var h=5381,t='espoir|'+p+'|v1';for(var r=0;r<800;r++)for(var i=0;i<t.length;i++)h=((h<<5)+h+t.charCodeAt(i))|0;return h.toString(36)}
-function aud(act,det){S.au.push({id:uid(),t:Date.now(),u:CU?CU.nom:'',act:act,det:det||''});if(S.au.length>2000)S.au.shift()}
+function who(){return (typeof EQ!=='undefined'&&EQ&&EQ.membre)?EQ.membre:(CU?CU.nom:'')}
+function aud(act,det){S.au.push({id:uid(),t:Date.now(),u:who(),act:act,det:det||''});if(S.au.length>2000)S.au.shift()}
 function bump(){clearTimeout(idle);if(CU)idle=setTimeout(lock,300000)}
 function lock(){if(DEMO)return toast('Verrouillage désactivé en mode démonstration');if(CU){aud('Verrouillage','');save()}CU=null;R()}
 function vPin0(){return'<div class="card"><h2>Protégez votre activité</h2><p class="mut">Créez le code PIN du propriétaire. Il sera demandé à chaque ouverture.</p><label>Votre nom</label><input id="p0n" value="'+esc(S.biz.resp||'')+'"><label>Code PIN (4 à 6 chiffres)</label><input id="p0a" type="password" inputmode="numeric" maxlength="6"><label>Confirmer le PIN</label><input id="p0b" type="password" inputmode="numeric" maxlength="6"><button class="b" onclick="savePin0()">Enregistrer</button></div>'}
@@ -490,7 +504,7 @@ function clot(){
   if(isNaN(r)||r<0)return toast('Entrez le solde compté');
   var e=Math.round((r-t)*100)/100,m=$('clm').value.trim();
   if(e!==0&&!m)return toast('Justifiez l\u2019écart');
-  var id=uid();S.cl.push({id:id,t:Date.now(),u:CU.nom,acc:a.id,theo:t,reel:r,ec:e,motif:m});
+  var id=uid();S.cl.push({id:id,t:Date.now(),u:who(),acc:a.id,theo:t,reel:r,ec:e,motif:m});
   if(e!==0)post('ecart',a.id,e,id,m);
   aud('Clôture de caisse',lab(a)+' \u2022 écart '+fa(e,a.cur)+(m?' : '+m:''));save();toast(e===0?'Caisse clôturée : juste':'Caisse clôturée, écart enregistré');R();if(ok('biz')&&!(S.lx&&isToday(S.lx)))yes('Sauvegarde du soir','Envoyer maintenant la sauvegarde chiffrée sur votre WhatsApp ?',exportFile,'Envoyer');
 }
@@ -528,7 +542,7 @@ function recuO(id){
   if(o.liv)l.push('Livraison prévue : '+new Date(o.liv).toLocaleDateString('fr-FR'));
   l.push('','Merci de votre confiance.');shareT(l.join('\n'));
 }
-function appCard(){return'<div class="card"><h2>Application</h2><div class="mut">ESPOIR Finance v1.4 \u2022 '+licShort()+'</div>'+(ok('biz')?'<button class="b" onclick="go(\'lic\')">Abonnement</button>':'')+'<button class="b" onclick="installApp()">Installer sur l\u2019écran d\u2019accueil</button><button class="b" onclick="shareWA(usageTxt())">Envoyer le rapport d\u2019usage</button><button class="b" onclick="shareT(\'Retour ESPOIR Finance v1.4 (\'+S.biz.nom+\') :\\n\')">Envoyer un retour (WhatsApp)</button></div>'}
+function appCard(){return'<div class="card"><h2>Application</h2><div class="mut">ESPOIR Finance v2.0 \u2022 '+licShort()+'</div>'+(ok('biz')?'<button class="b" onclick="go(\'lic\')">Abonnement</button>':'')+'<button class="b" onclick="installApp()">Installer sur l\u2019écran d\u2019accueil</button><button class="b" onclick="shareWA(usageTxt())">Envoyer le rapport d\u2019usage</button><button class="b" onclick="adminMsg()">Écrire à l\u2019administration (WhatsApp)</button></div>'}
 function installApp(){
   if(DP){DP.prompt();DP=null;return}
   var ua=navigator.userAgent||'',ios=/iPhone|iPad|iPod/.test(ua),sa=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone;
@@ -552,7 +566,7 @@ function saveO(){
   keepO();var cl=ocm.cl.trim(),a=acc($('c_ac').value),r=num('c_am')||0,t=ocTot(),rf=r*(a.cur==='USD'?S.taux:1);
   if(!cl)return toast('Entrez le nom du client');
   if(rf>t+1)return toast('L\u2019acompte dépasse le total');
-  var o={id:uid(),t:Date.now(),client:cl,cid:ensureClient(cl,ocm.tel.trim()),tel:ocm.tel.trim(),liv:ocm.dt,items:oc,total:t,st:'en',taux:S.taux,u:CU.nom};
+  var o={id:uid(),t:Date.now(),client:cl,cid:ensureClient(cl,ocm.tel.trim()),tel:ocm.tel.trim(),liv:ocm.dt,items:oc,total:t,st:'en',taux:S.taux,u:who()};
   S.od.push(o);if(r>0)post('aco',a.id,r,o.id,'Acompte '+cl);
   aud('Commande',cl+' '+fmt(t)+' \u2022 acompte '+fa(r,a.cur));oc=[];ocm={};save();toast('Commande enregistrée');R();
   yes('Commande enregistrée','Envoyer le reçu au client par WhatsApp ?',function(){recuO(o.id)},'Envoyer le reçu');
@@ -571,7 +585,7 @@ function livrer(id){
   ask('Livrer la commande : '+o.client,[{l:'Compte pour le solde',o:S.acc.map(lab)},{l:'Solde reçu maintenant',t:'number',v:tc(oDue(o),S.acc[0].cur)}],function(v){
     var a=accL(v[0]),r=nf(v[1])||0;if(!a)return toast('Compte invalide');
     var rf=r*(a.cur==='USD'?S.taux:1),d=oDue(o);if(d-rf<1||rf>d){r=tc(d,a.cur)}
-    var vt={id:uid(),t:Date.now(),items:o.items.map(function(i){return{pid:i.pid,nom:i.nom,qte:i.qte,prix:i.prix,cat:i.prix,cout:i.cout||0}}),total:o.total,client:o.client,cid:o.cid||ensureClient(o.client,o.tel),taux:S.taux,u:CU.nom,ord:o.id};
+    var vt={id:uid(),t:Date.now(),items:o.items.map(function(i){return{pid:i.pid,nom:i.nom,qte:i.qte,prix:i.prix,cat:i.prix,cout:i.cout||0}}),total:o.total,client:o.client,cid:o.cid||ensureClient(o.client,o.tel),taux:S.taux,u:who(),ord:o.id};
     vt.items.forEach(function(i){var p=S.p.find(function(x){return x.id===i.pid});if(p&&!p.svc)p.qte-=i.qte});
     S.v.push(vt);if(r>0)post('enc',a.id,r,vt.id,'Livraison '+o.client);
     o.st='livree';o.sid=vt.id;aud('Livraison',o.client+' '+fmt(o.total));save();toast(due(vt)>=1?'Livrée : reste enregistré en créance':'Commande livrée et soldée');R();
@@ -669,7 +683,7 @@ function vLic(){
 }
 function usageTxt(){
   var d={},n=function(t){d[new Date(t).toDateString()]=1};S.v.forEach(function(v){n(v.t)});S.mv.forEach(function(e){n(e.t)});S.au.forEach(function(a){n(a.t)});
-  return['Rapport d\u2019usage ESPOIR Finance v1.4',S.biz.nom+' ('+S.biz.type+')','Appareil : '+fid(L.id),'Première utilisation : '+new Date(L.t0).toLocaleDateString('fr-FR'),'Jours d\u2019activité : '+Object.keys(d).length,'Ventes : '+S.v.length+' \u2022 Commandes : '+S.od.length,'Achats : '+S.ac.length+' \u2022 Dépenses : '+S.mv.filter(function(e){return e.type==='dep'}).length,'Pertes/inventaires : '+S.sm.filter(function(m){return m.type==='perte'||m.type==='inv'}).length+' \u2022 Clôtures : '+S.cl.length,'Produits : '+S.p.length+' \u2022 Utilisateurs : '+S.us.length,'Statut : '+lst().s+' ('+lst().j+' j)'].join('\n');
+  return['Rapport d\u2019usage ESPOIR Finance v2.0',S.biz.nom+' ('+S.biz.type+')','Appareil : '+fid(L.id),'Première utilisation : '+new Date(L.t0).toLocaleDateString('fr-FR'),'Jours d\u2019activité : '+Object.keys(d).length,'Ventes : '+S.v.length+' \u2022 Commandes : '+S.od.length,'Achats : '+S.ac.length+' \u2022 Dépenses : '+S.mv.filter(function(e){return e.type==='dep'}).length,'Pertes/inventaires : '+S.sm.filter(function(m){return m.type==='perte'||m.type==='inv'}).length+' \u2022 Clôtures : '+S.cl.length,'Produits : '+S.p.length+' \u2022 Utilisateurs : '+S.us.length,'Statut : '+lst().s+' ('+lst().j+' j)'].join('\n');
 }
 var RPD='j';
 function rapData(p){
@@ -963,7 +977,7 @@ function addOld(){
   ask('Ancienne dette d\u2019un client',[{l:'Nom du client'},{l:'Téléphone (facultatif)',t:'tel'},{l:'Montant dû ('+S.dev+')',t:'number'},{l:'Date de la dette (facultatif)',t:'date'}],function(v){
     var n=v[0].trim(),m=toFC(nf(v[2]));if(!n||!(m>0))return toast('Nom et montant requis');
     var cid=ensureClient(n,String(v[1]).trim());
-    S.v.push({id:uid(),t:v[3]?new Date(v[3]).getTime():Date.now(),items:[],total:m,client:n,cid:cid,taux:S.taux,u:CU?CU.nom:'',ouv:true});
+    S.v.push({id:uid(),t:v[3]?new Date(v[3]).getTime():Date.now(),items:[],total:m,client:n,cid:cid,taux:S.taux,u:who(),ouv:true});
     aud('Ancienne dette',n+' '+fmt(m));save();toast('Dette enregistrée');R();
   },'Cette dette n\u2019est pas une vente du jour : elle ne change ni vos ventes ni votre argent en caisse.','Enregistrer');
 }
@@ -1074,7 +1088,7 @@ function annule(id){
   if(!e||e.ann||e.type==='annul')return;
   var run=function(mo){
     var g=e.type==='trf'?S.mv.filter(function(x){return x.ref===e.ref&&x.type==='trf'&&!x.ann}):[e];
-    g.forEach(function(o){S.mv.push({id:uid(),t:Date.now(),type:'annul',of:o.type,rev:o.id,acc:o.acc,cur:o.cur,m:-o.m,taux:o.taux,ref:o.ref,cat:o.cat,note:'Annulation : '+mo,u:CU?CU.nom:''});o.ann=true});
+    g.forEach(function(o){S.mv.push({id:uid(),t:Date.now(),type:'annul',of:o.type,rev:o.id,acc:o.acc,cur:o.cur,m:-o.m,taux:o.taux,ref:o.ref,cat:o.cat,note:'Annulation : '+mo,u:who()});o.ann=true});
     aud('Annulation',TY[e.type]+' : '+mo);save();toast('Opération annulée (écriture inverse créée)');R();
   };
   if(Date.now()-e.t<6e5&&e.u===(CU?CU.nom:''))return yes('Annuler cette opération ?','Vous l\u2019avez saisie il y a moins de 10 minutes : annulation sans motif.',function(){run('Erreur de saisie')},'Annuler l\u2019opération');
@@ -1083,7 +1097,7 @@ function annule(id){
 function annuleVente(id){
   var v=S.v.find(function(x){return x.id===id});if(!v||v.annul)return;
   var run=function(mo){
-    S.mv.filter(function(e){return((e.ref===v.id&&e.type==='enc')||(v.ord&&e.ref===v.ord&&e.type==='aco'))&&!e.ann}).forEach(function(o){S.mv.push({id:uid(),t:Date.now(),type:'annul',of:o.type,rev:o.id,acc:o.acc,cur:o.cur,m:-o.m,taux:o.taux,ref:o.ref,note:'Annulation vente : '+mo,u:CU?CU.nom:''});o.ann=true});
+    S.mv.filter(function(e){return((e.ref===v.id&&e.type==='enc')||(v.ord&&e.ref===v.ord&&e.type==='aco'))&&!e.ann}).forEach(function(o){S.mv.push({id:uid(),t:Date.now(),type:'annul',of:o.type,rev:o.id,acc:o.acc,cur:o.cur,m:-o.m,taux:o.taux,ref:o.ref,note:'Annulation vente : '+mo,u:who()});o.ann=true});
     v.items.forEach(function(i){var p=S.p.find(function(x){return x.id===i.pid});if(p&&!p.svc){p.qte+=i.qte;S.sm.push({id:uid(),t:Date.now(),pid:p.id,nom:p.nom,q:i.qte,type:'annulV',motif:mo,cout:i.cout})}});
     aud('Annulation vente',fmt(v.total)+' : '+mo);v.annul=true;v.motif=mo;save();toast('Vente annulée, stock rétabli');R();
   };
@@ -1121,7 +1135,7 @@ function vPlus(){
   h+='</div><div class="card"><h2>Dernières ventes</h2>';
   var vs=S.v.filter(function(v){return!v.ouv}).slice(-6).reverse();
   if(!vs.length)h+='<div class="mut">Aucune vente.</div>';
-  vs.forEach(function(v){h+='<div class="row"><span>'+esc(v.client)+'<br><span class="mut">'+new Date(v.t).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+'</span></span><span style="text-align:right"><b>'+fmt(v.total)+'</b><br><button class="s" onclick="recu(\''+v.id+'\')">Reçu</button> '+(v.annul?'<span class="mut">annulée</span>':'<button class="s" onclick="annuleVente(\''+v.id+'\')">Annuler</button>')+'</span></div>'});
+  vs.forEach(function(v){h+='<div class="row"><span>'+esc(v.client)+(v.u?' <span class="mut">• par '+esc(v.u)+'</span>':'')+'<br><span class="mut">'+new Date(v.t).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+'</span></span><span style="text-align:right"><b>'+fmt(v.total)+'</b><br><button class="s" onclick="recu(\''+v.id+'\')">Reçu</button> '+(v.annul?'<span class="mut">annulée</span>':'<button class="s" onclick="annuleVente(\''+v.id+'\')">Annuler</button>')+'</span></div>'});
   h+='</div><div class="card"><h2>Taux du jour</h2><label>1 USD = ? FC</label><input type="number" inputmode="numeric" value="'+S.taux+'" onchange="S.taux=parseFloat(this.value)||S.taux;S.txd=dk();aud(\'Taux du jour\',this.value);save();toast(\'Taux mis à jour\');R()"><p class="mut">Chaque opération garde le taux du moment où elle a été saisie.</p></div>'+
   '<div class="card"><h2>Comptes</h2>'+S.acc.map(function(a){return'<div class="row"><span>'+esc(lab(a))+'</span><b>'+fa(bal(a),a.cur)+'</b></div>'}).join('')+'<label>Nouveau compte</label><input id="an" placeholder="Ex : Airtel Money, Banque"><label>Devise</label><select id="ad"><option>FC</option><option>USD</option></select><button class="b" onclick="addAcc()">Ajouter le compte</button></div>'+
   '<div class="card"><h2>Sauvegarde</h2><p class="mut">Chaque jour, envoyez un fichier de sauvegarde à votre WhatsApp : c\u2019est votre assurance.</p><button class="b" style="margin-top:0" onclick="exportFile()">Envoyer la sauvegarde chiffrée</button><button class="b" onclick="rappelICS()">Rappel quotidien à 20 h 00 (agenda)</button><button class="b" onclick="bk()">Copier la sauvegarde (texte)</button><label>Importer un fichier</label><input type="file" onchange="impFile(this)"><label>Restaurer</label><textarea id="rs" placeholder="Collez ici une sauvegarde"></textarea><button class="b" onclick="rest()">Restaurer</button></div>'+ouvCard()+diagCard()+secCard()+cloudCard()+appCard()+(ok('usr')?usrCard()+resetCard()+demoCard():'')+auCard();
