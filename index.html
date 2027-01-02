@@ -209,7 +209,7 @@ function conseil(){var c=[];
  var bas=S.p.filter(function(p){return !p.svc&&p.qte<=p.seuil});if(bas.length)c.push(['Stock bas : '+bas.length+' produit(s)','Exemple : '+bas[0].nom+' ('+bas[0].qte+' restant). Prépare ton achat avant la rupture.','ach']);
  var vieux=S.v.filter(function(v){return due(v)>0&&Date.now()-v.t>7*864e5});if(vieux.length)c.push(['Créances de plus de 7 jours : '+vieux.length,'Relance ces clients aujourd hui : une petite dette oubliée devient une perte.','home']);
  if(!S.v.some(function(v){return isToday(v.t)}))c.push(['Aucune vente enregistrée aujourd hui','Enregistre chaque vente, même petite : elle construit ta marge du mois.','sell']);
- var j=lst();if(j.s==='essai'&&j.j<=3)c.push(['Essai : plus que '+j.j+' jour(s)','Active ton abonnement avant la fin pour ne pas être bloqué en pleine journée.','lic']);
+ var j=lst();if(!eqMember()&&j.s==='essai'&&j.j<=3)c.push(['Essai : plus que '+j.j+' jour(s)','Active ton abonnement avant la fin pour ne pas être bloqué en pleine journée.','lic']);
  if(typeof EQ==='undefined'||!EQ||!EQ.token)c.push(['Tu travailles à plusieurs ?','La formule ÉQUIPE permet à ta caissière de vendre sur son téléphone, tu vois tout chez toi.','more']);
  c.push(['Clôture du soir','Chaque soir, compte la caisse réelle dans Argent : l écart montre les erreurs le jour même.','arg']);
  c.push(['Sauvegarde','Envoie ta sauvegarde WhatsApp chaque semaine : téléphone perdu ne doit pas dire chiffres perdus.','more']);
@@ -442,7 +442,8 @@ function vAchats(){
 var RL={prop:'Propriétaire',resp:'Gérant',caisse:'Caissier',vend:'Vendeur'},LR={'Gérant':'resp','Caissier':'caisse','Vendeur':'vend'};
 var TR={prop:['home','sell','stock','ach','cmd','arg','more'],resp:['home','sell','stock','ach','cmd','arg','more'],caisse:['home','sell','cmd','arg','more'],vend:['sell','stock']};
 var RP={prop:{adm:1,stk:1,usr:1,biz:1},resp:{adm:1,stk:1},caisse:{},vend:{}};
-function ok(x){return !!(CU&&RP[CU.role]&&RP[CU.role][x])}
+function eqMember(){return typeof EQ!=='undefined'&&EQ&&EQ.token&&EQ.role&&EQ.role!=='prop'}
+function ok(x){if(eqMember())return !!(RP[EQ.role]&&RP[EQ.role][x]);return !!(CU&&RP[CU.role]&&RP[CU.role][x])}
 function hp(p){var h=5381,t='espoir|'+p+'|v1';for(var r=0;r<800;r++)for(var i=0;i<t.length;i++)h=((h<<5)+h+t.charCodeAt(i))|0;return h.toString(36)}
 function who(){return (typeof EQ!=='undefined'&&EQ&&EQ.membre)?EQ.membre:(CU?CU.nom:'')}
 function aud(act,det){S.au.push({id:uid(),t:Date.now(),u:who(),act:act,det:det||''});if(S.au.length>2000)S.au.shift()}
@@ -631,8 +632,8 @@ function lst(){
   j=Math.ceil((L.t0+TRIAL*D-n)/D);return j>0?{s:'essai',j:j}:{s:'expire',j:0};
 }
 function tamp(){return Date.now()<L.last-D}
-function allowed(){if(lst().s==='expire')return['home','lic'];if(typeof EQ!=='undefined'&&EQ&&EQ.token&&EQ.role&&EQ.role!=='prop'){var t=(TR[EQ.role]||['sell']).slice();if(t.indexOf('more')<0)t.push('more');return t}return TR[CU.role]}
-function licShort(){var t=lst();return t.s==='expire'?'Abonnement expiré':L.plan==='ext'?'Essai prolongé ('+t.j+' j)':L.plan==='pilote'?'Période pilote ('+t.j+' j)':t.s==='actif'?'Abonnement actif ('+t.j+' j)':'Essai gratuit ('+t.j+' j)'}
+function allowed(){if(eqMember()){var t=(TR[EQ.role]||['sell']).slice();if(t.indexOf('more')<0)t.push('more');return t}if(lst().s==='expire')return['home','lic'];if(typeof EQ!=='undefined'&&EQ&&EQ.token&&EQ.role&&EQ.role!=='prop'){var t=(TR[EQ.role]||['sell']).slice();if(t.indexOf('more')<0)t.push('more');return t}return TR[CU.role]}
+function licShort(){if(eqMember())return 'Abonnement ÉQUIPE payé par le propriétaire';var t=lst();return t.s==='expire'?'Abonnement expiré':L.plan==='ext'?'Essai prolongé ('+t.j+' j)':L.plan==='pilote'?'Période pilote ('+t.j+' j)':t.s==='actif'?'Abonnement actif ('+t.j+' j)':'Essai gratuit ('+t.j+' j)'}
 function b64d(s){s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';var b=atob(s),u=new Uint8Array(b.length);for(var i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u}
 async function activer(code){
   try{
@@ -1138,7 +1139,7 @@ function vPlus(){
   vs.forEach(function(v){h+='<div class="row"><span>'+esc(v.client)+(v.u?' <span class="mut">• par '+esc(v.u)+'</span>':'')+'<br><span class="mut">'+new Date(v.t).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+'</span></span><span style="text-align:right"><b>'+fmt(v.total)+'</b><br><button class="s" onclick="recu(\''+v.id+'\')">Reçu</button> '+(v.annul?'<span class="mut">annulée</span>':'<button class="s" onclick="annuleVente(\''+v.id+'\')">Annuler</button>')+'</span></div>'});
   h+='</div><div class="card"><h2>Taux du jour</h2><label>1 USD = ? FC</label><input type="number" inputmode="numeric" value="'+S.taux+'" onchange="S.taux=parseFloat(this.value)||S.taux;S.txd=dk();aud(\'Taux du jour\',this.value);save();toast(\'Taux mis à jour\');R()"><p class="mut">Chaque opération garde le taux du moment où elle a été saisie.</p></div>'+
   '<div class="card"><h2>Comptes</h2>'+S.acc.map(function(a){return'<div class="row"><span>'+esc(lab(a))+'</span><b>'+fa(bal(a),a.cur)+'</b></div>'}).join('')+'<label>Nouveau compte</label><input id="an" placeholder="Ex : Airtel Money, Banque"><label>Devise</label><select id="ad"><option>FC</option><option>USD</option></select><button class="b" onclick="addAcc()">Ajouter le compte</button></div>'+
-  '<div class="card"><h2>Sauvegarde</h2><p class="mut">Chaque jour, envoyez un fichier de sauvegarde à votre WhatsApp : c\u2019est votre assurance.</p><button class="b" style="margin-top:0" onclick="exportFile()">Envoyer la sauvegarde chiffrée</button><button class="b" onclick="rappelICS()">Rappel quotidien à 20 h 00 (agenda)</button><button class="b" onclick="bk()">Copier la sauvegarde (texte)</button><label>Importer un fichier</label><input type="file" onchange="impFile(this)"><label>Restaurer</label><textarea id="rs" placeholder="Collez ici une sauvegarde"></textarea><button class="b" onclick="rest()">Restaurer</button></div>'+ouvCard()+diagCard()+secCard()+cloudCard()+appCard()+(ok('usr')?usrCard()+resetCard()+demoCard():'')+auCard();
+  (eqMember()?'':'<div class="card"><h2>Sauvegarde</h2><p class="mut">Chaque jour, envoyez un fichier de sauvegarde à votre WhatsApp : c\u2019est votre assurance.</p><button class="b" style="margin-top:0" onclick="exportFile()">Envoyer la sauvegarde chiffrée</button><button class="b" onclick="rappelICS()">Rappel quotidien à 20 h 00 (agenda)</button><button class="b" onclick="bk()">Copier la sauvegarde (texte)</button><label>Importer un fichier</label><input type="file" onchange="impFile(this)"><label>Restaurer</label><textarea id="rs" placeholder="Collez ici une sauvegarde"></textarea><button class="b" onclick="rest()">Restaurer</button></div>')+(ok('adm')?ouvCard()+diagCard()+secCard():'')+cloudCard()+appCard()+(ok('usr')?usrCard()+resetCard()+demoCard():'')+(eqMember()&&EQ.role!=='resp'?'':auCard());
   return h;
 }
 function addAcc(){var n=$('an').value.trim();if(!n)return toast('Entrez un nom');S.acc.push({id:uid(),nom:n,cur:$('ad').value});save();toast('Compte ajouté');R()}
