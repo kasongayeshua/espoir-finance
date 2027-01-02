@@ -122,7 +122,7 @@ function toast(m){var t=$('t');t.textContent=m;t.style.display='block';setTimeou
 function swap(){S.dev=S.dev==='FC'?'USD':'FC';save();R()}
 function go(t){tab=t;R();window.scrollTo(0,0)}
 function acc(id){return S.acc.find(function(a){return a.id===id})}
-function lab(a){return a.nom+' ('+a.cur+')'}
+function lab(a){if(typeof eqMember==='function'&&eqMember()&&a.nom==='Caisse')return 'Caisse de '+EQ.membre+' ('+a.cur+')';return a.nom+' ('+a.cur+')'}
 function fc(e){return e.cur==='USD'?e.m*e.taux:e.m}
 function bal(a){return S.mv.reduce(function(s,e){return e.acc===a.id?s+e.m:s},0)}
 function kind(e){return e.type==='annul'?e.of:e.type}
@@ -280,7 +280,7 @@ function addCart(){
   if(o.mode==='nego'&&xb<o.min-0.5){
     var F=[{l:'Motif de l\u2019exception'}];if(!ok('adm'))F.push({l:'PIN du gérant ou du propriétaire',t:'password'});
     return ask('Prix sous le minimum',F,function(v){
-      var mo=v[0].trim(),au=CU.nom;if(!mo)return toast('Motif obligatoire');
+      var mo=v[0].trim(),au=who();if(!mo)return toast('Motif obligatoire');
       if(!ok('adm')){var m=S.us.find(function(u){return(u.role==='prop'||u.role==='resp')&&u.pin===hp(v[1])});if(!m){aud('Autorisation refusée',p.nom);save();return toast('PIN invalide : vente refusée')}au=m.nom}
       aud('Prix sous minimum',p.nom+' '+fmt(xb)+' (min '+fmt(o.min)+') : '+mo+' | autorisé par '+au);pl(p,qb,xb,mo,au,ql);
     },'Minimum autorisé : '+fmt(o.min*k));
@@ -1092,7 +1092,7 @@ function annule(id){
     g.forEach(function(o){S.mv.push({id:uid(),t:Date.now(),type:'annul',of:o.type,rev:o.id,acc:o.acc,cur:o.cur,m:-o.m,taux:o.taux,ref:o.ref,cat:o.cat,note:'Annulation : '+mo,u:who()});o.ann=true});
     aud('Annulation',TY[e.type]+' : '+mo);save();toast('Opération annulée (écriture inverse créée)');R();
   };
-  if(Date.now()-e.t<6e5&&e.u===(CU?CU.nom:''))return yes('Annuler cette opération ?','Vous l\u2019avez saisie il y a moins de 10 minutes : annulation sans motif.',function(){run('Erreur de saisie')},'Annuler l\u2019opération');
+  if(Date.now()-e.t<6e5&&e.u===who())return yes('Annuler cette opération ?','Vous l\u2019avez saisie il y a moins de 10 minutes : annulation sans motif.',function(){run('Erreur de saisie')},'Annuler l\u2019opération');
   ask('Annuler cette opération',[{l:'Motif de l\u2019annulation'}],function(v){var mo=v[0].trim();if(!mo)return toast('Motif obligatoire');run(mo)},'Une écriture inverse sera créée, rien n\u2019est effacé.');
 }
 function annuleVente(id){
@@ -1102,14 +1102,14 @@ function annuleVente(id){
     v.items.forEach(function(i){var p=S.p.find(function(x){return x.id===i.pid});if(p&&!p.svc){p.qte+=i.qte;S.sm.push({id:uid(),t:Date.now(),pid:p.id,nom:p.nom,q:i.qte,type:'annulV',motif:mo,cout:i.cout})}});
     aud('Annulation vente',fmt(v.total)+' : '+mo);v.annul=true;v.motif=mo;save();toast('Vente annulée, stock rétabli');R();
   };
-  if(Date.now()-v.t<6e5&&v.u===(CU?CU.nom:''))return yes('Annuler cette vente ?','Vous l\u2019avez enregistrée il y a moins de 10 minutes : annulation sans motif. Les paiements seront remboursés et le stock rétabli.',function(){run('Erreur de saisie')},'Annuler la vente');
+  if(Date.now()-v.t<6e5&&v.u===who())return yes('Annuler cette vente ?','Vous l\u2019avez enregistrée il y a moins de 10 minutes : annulation sans motif. Les paiements seront remboursés et le stock rétabli.',function(){run('Erreur de saisie')},'Annuler la vente');
   ask('Annuler cette vente',[{l:'Motif de l\u2019annulation'}],function(w){var mo=w[0].trim();if(!mo)return toast('Motif obligatoire');run(mo)},'Les paiements seront remboursés et le stock rétabli.');
 }
 
 var EQ=null;try{EQ=JSON.parse(localStorage.getItem('espoir_equipe'))}catch(e){}
 function eqSave(){try{localStorage.setItem('espoir_equipe',JSON.stringify(EQ))}catch(e){}}
 function eqCard(){
- if(EQ&&EQ.token){var inv=EQ.role==='prop'?"<label>Inviter un membre : nom</label><input id=\"eqn\"><label>Rôle</label><select id=\"eqr\"><option value=\"resp\">Gérant</option><option value=\"caisse\">Caisse</option><option value=\"vend\">Vendeur</option></select><button class=\"b\" onclick=\"eqInvite()\">Créer le code d'invitation</button><p class=\"mut\">Un code par personne. Répétez pour chaque vendeur ou caissière supplémentaire : nombre de membres illimité, chacun avec son nom et son rôle.</p>":'<p class="mut">Seul le propriétaire peut inviter un membre.</p>';return '<div class="card"><h2>👥 ÉQUIPE connectée • sync v3</h2><div class="mut">Activité</div><b>'+esc(EQ.nom||'')+'</b><div class="mut" style="margin-top:8px">Code Activité</div><div class="big" style="font-size:24px;font-family:monospace">'+esc(EQ.code_activite||'')+'</div><p class="mut">'+esc(EQ.membre||'')+' • '+esc(EQ.role||'')+'</p>'+inv+'<div id="eqout" style="margin-top:10px"></div><button class="b" onclick="eqSync()">Tester la synchronisation</button><button class="s" style="margin-top:10px" onclick="EQ=null;eqSave();R()">Quitter ÉQUIPE sur ce téléphone</button></div>';}
+ if(EQ&&EQ.token){var inv=EQ.role==='prop'?"<label>Inviter un membre : nom</label><input id=\"eqn\"><label>Rôle</label><select id=\"eqr\"><option value=\"resp\">Gérant</option><option value=\"caisse\">Caisse</option><option value=\"vend\">Vendeur</option></select><button class=\"b\" onclick=\"eqInvite()\">Créer le code d'invitation</button><p class=\"mut\">Un code par personne. Répétez pour chaque vendeur ou caissière supplémentaire : nombre de membres illimité, chacun avec son nom et son rôle.</p>":'<p class="mut">Seul le propriétaire peut inviter un membre.</p>';return '<div class="card"><h2>👥 ÉQUIPE connectée • sync v3</h2><div class="mut">Activité</div><b>'+esc(EQ.nom||'')+'</b><div class="mut" style="margin-top:8px">Code Activité</div><div class="big" style="font-size:24px;font-family:monospace">'+esc(EQ.code_activite||'')+'</div><p class="mut">'+'Membre : <b>'+esc(EQ.membre||'')+'</b> — rôle : '+({prop:'Propriétaire',resp:'Gérant',caisse:'Caissière',vend:'Vendeur'}[EQ.role]||EQ.role||'')+'</p>'+inv+'<div id="eqout" style="margin-top:10px"></div><button class="b" onclick="eqSync()">Tester la synchronisation</button><button class="s" style="margin-top:10px" onclick="EQ=null;eqSave();R()">Quitter ÉQUIPE sur ce téléphone</button></div>';}
  return '<div class="card"><h2>👥 ÉQUIPE — plusieurs téléphones</h2><p class="mut">Propriétaire : créez votre activité. Membre invité : rejoignez avec les codes reçus.</p><label>Votre PIN propriétaire (4 chiffres minimum)</label><input id="eqpin" type="password" inputmode="numeric"><button class="b" onclick="eqCreate()">Créer mon activité ÉQUIPE</button><hr style="border:0;border-top:1px solid var(--line);margin:16px 0"><label>Code Activité (EF-…)</label><input id="eqcode"><label>Code d\u2019invitation (INV-…)</label><input id="eqinv"><label>Votre PIN personnel</label><input id="eqjpin" type="password" inputmode="numeric"><button class="b" onclick="eqJoin()">Rejoindre l\u2019activité</button><div id="eqout" style="margin-top:10px"></div></div>';
 }
 function eqErr(e){var o=$('eqout');if(o)o.innerHTML='<b class="neg">Échec : '+esc(e&&e.message||e)+'</b>';toast('Échec ÉQUIPE')}
