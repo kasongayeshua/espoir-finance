@@ -76,7 +76,7 @@ textarea{width:100%;height:70px;border:1.5px solid var(--line);border-radius:8px
 <script>
 var DEMO=false,REAL=null,REALCU=null,DP=null,CU=null,LK={n:0,t:0},idle,MD=null,S,tab='home',cart=[],D=864e5,KEY='espoir_v03';
 function init(){return{taux:2265,dev:'FC',acc:[{id:'a1',nom:'Caisse',cur:'FC'},{id:'a2',nom:'Caisse',cur:'USD'},{id:'a3',nom:'Mobile Money',cur:'FC'}],p:[],v:[],mv:[],biz:null,fr:[],ac:[],sm:[],us:[],au:[],cl:[],od:[],cs:[]}}
-function norm(){S.cs=S.cs||[];S.od=S.od||[];S.us=S.us||[];S.au=S.au||[];S.cl=S.cl||[];S.fr=S.fr||[];S.ac=S.ac||[];S.sm=S.sm||[]}
+function norm(){if(S.p)S.p.forEach(function(p,i){if(!p.code)p.code='P'+String(i+1).padStart(3,'0')});S.cs=S.cs||[];S.od=S.od||[];S.us=S.us||[];S.au=S.au||[];S.cl=S.cl||[];S.fr=S.fr||[];S.ac=S.ac||[];S.sm=S.sm||[]}
 function db(m,f){try{var r=indexedDB.open('espoir_v03',1);r.onupgradeneeded=function(){r.result.createObjectStore('k')};r.onsuccess=function(){f(r.result.transaction('k',m).objectStore('k'))};r.onerror=function(){f(null)}}catch(e){f(null)}}
 function save(){if(DEMO)return;if(!LOADED)return;if(L)saveL();bkSoon();S._t=Date.now();var j=JSON.stringify(S);db('readwrite',function(s){if(s){s.put(j,'s');try{s.put(j,'snap-'+dk())}catch(e){}}});try{localStorage.setItem(KEY,j)}catch(e){}}
 var LOADED=false,CORR=0,LSRC='',PST='?';
@@ -182,6 +182,27 @@ function alertes(){
   if(pw>0){var sv=S.p.reduce(function(x,q){return x+Math.max(q.qte,0)*q.cout},0);a.push(['Indicateur : pertes de stock de '+fmt(pw)+' sur 7 jours'+(sv>0?' ('+Math.round(pw/sv*100)+' % de la valeur du stock).':'.'),sv>0&&pw>sv*0.05?1:0])}
   return a;
 }
+
+function guideBtn(){return '<button class="b" style="margin:0 0 12px;background:#f5b800;color:#14213d" onclick="guide(\'fr\')">🧭 Guide / Orientation — Français • Lingala</button>'}
+function guide(l){
+ var fr=l!=='ln';
+ var t=fr?'Guide ESPOIR Finance':'Toli ya ESPOIR Finance';
+ var lines=fr?[
+  ['1. Vendre','Appuyez sur Vendre, choisissez le produit par son nom ou son code (ex : P001), puis validez.'],
+  ['2. Stock','Dans Stock, chaque produit reçoit un code automatique P001, P002… Vous pouvez aussi écrire votre propre code.'],
+  ['3. Argent','Dans Argent, voyez la caisse, Mobile Money, les dépenses et les encaissements.'],
+  ['4. Abonnement','Standard et Pro sont actifs. ÉQUIPE (plusieurs téléphones) et PATRON (plusieurs activités) se demandent au bureau : ne les promettez pas comme déjà actifs dans l’application.'],
+  ['5. Sauvegarde','Envoyez chaque jour votre sauvegarde sur WhatsApp. Vos données restent sur votre téléphone.']
+ ]:[
+  ['1. Koteka','Finá Vendre, pona biloko na nkombo to na code na yango (ndakisa : P001), sima finá valider.'],
+  ['2. Stock','Na Stock, biloko nyonso ezwaka code P001, P002… Okoki mpe kokoma code na yo moko.'],
+  ['3. Mbongo','Na Argent, tala caisse, Mobile Money, ba dépenses mpe mbongo ekoti.'],
+  ['4. Abonnement','Standard mpe Pro ezali kosala. ÉQUIPE (ba téléphones ebele) mpe PATRON (ba activités ebele) esengaka bureau : koloba te ete esili kosala na application.'],
+  ['5. Sauvegarde','Tinda sauvegarde na yo mokolo na mokolo na WhatsApp. Ba données na yo etikali na téléphone na yo.']
+ ];
+ $('md').innerHTML='<div class="mb"><h2>'+t+'</h2><div style="display:flex;gap:8px;margin:10px 0"><button class="s" style="flex:1;padding:10px" onclick="guide(\'fr\')">Français</button><button class="s" style="flex:1;padding:10px" onclick="guide(\'ln\')">Lingala</button></div>'+lines.map(function(x){return '<div style="padding:9px 0;border-bottom:1px solid var(--line)"><b>'+x[0]+'</b><br><span class="mut">'+x[1]+'</span></div>'}).join('')+'<button class="b" onclick="mdx()">'+(fr?'Fermer':'Kanga')+'</button></div>';
+ $('md').style.display='flex';
+}
 function vHome(){
   var ca=0,mg=0,enc=0,dep=0,cr=0,tre=0,pe=0,df=0,rows='';
   S.v.forEach(function(v){if(v.annul)return;if(isToday(v.t)&&!v.ouv){ca+=v.total;v.items.forEach(function(i){mg+=(i.prix-i.cout)*i.qte})}cr+=due(v)});
@@ -189,7 +210,7 @@ function vHome(){
   S.sm.forEach(function(m){if(isToday(m.t)&&isLoss(m))pe+=lossVal(m)});S.ac.forEach(function(a){df+=dueA(a)});
   S.acc.forEach(function(a){var b=bal(a);tre+=b*(a.cur==='USD'?S.taux:1);rows+='<div class="row"><span>'+esc(lab(a))+'</span><b class="'+(b<0?'neg':'')+'">'+fa(b,a.cur)+'</b></div>'});
   var big=function(t,v,c,g,x){return'<div class="card" style="margin-bottom:10px" onclick="go(\''+g+'\')"><div class="mut">'+t+'</div><div class="big '+c+'">'+v+'</div>'+(x||'')+'</div>'};
-  var h=licBanner()+big('Argent que j\u2019ai',fmt(tre),tre<0?'neg':'','arg','<details onclick="event.stopPropagation()"><summary class="mut">Détail par compte</summary>'+rows+'</details>')+big('On me doit',fmt(cr),'','cli')+big('Je dois (fournisseurs)',fmt(df),'','ach')+'<button class="b" style="font-size:20px;padding:18px;margin:0 0 12px" onclick="go(\'sell\')">🛒 Vendre</button>';
+  var h=licBanner()+guideBtn()+big('Argent que j\u2019ai',fmt(tre),tre<0?'neg':'','arg','<details onclick="event.stopPropagation()"><summary class="mut">Détail par compte</summary>'+rows+'</details>')+big('On me doit',fmt(cr),'','cli')+big('Je dois (fournisseurs)',fmt(df),'','ach')+'<button class="b" style="font-size:20px;padding:18px;margin:0 0 12px" onclick="go(\'sell\')">🛒 Vendre</button>';
   var al=alertes();
   h+='<h2>Alertes</h2>'+(al.length?'':'<div class="card mut">Aucune alerte pour le moment.</div>');
   al.slice(0,3).forEach(function(x){h+='<div class="al'+(x[1]?' r':'')+'">'+x[0]+'</div>'});
@@ -279,7 +300,7 @@ function vStock(){
   if(!S.p.length)h+='<div class="card mut">Votre stock est vide.'+(TIPS[S.biz.type]?'<p style="margin:10px 0 0;color:var(--ink)"><b>Conseil pour votre activité :</b> '+TIPS[S.biz.type]+'</p>':'')+'</div>';
   S.p.forEach(function(p){
     var m=p.cout>0?Math.round((p.vente-p.cout)/p.cout*100):0,k=p.vente>0?Math.round((p.vente-p.cout)/p.vente*100):0;
-    h+='<div class="card"><div class="row" style="border:0;padding:0"><b>'+esc(p.nom)+'</b>'+(p.svc?'<span class="mut">Service</span>':'<span class="'+(p.qte<=p.seuil?'neg':'')+'"><b>'+p.qte+'</b> '+esc(p.u||'')+' en stock</span>'+(p.ua&&p.f>1&&p.qte>=p.f?'<br><span class="mut">= '+Math.floor(p.qte/p.f)+' '+esc(p.ua)+(p.qte%p.f?' et '+Math.round((p.qte%p.f)*100)/100+' '+esc(p.u||''):'')+'</span>':''))+'</div><div class="mut">Coût moyen '+fmt(p.cout)+' \u2022 Vente '+fmt(p.vente)+' \u2022 '+plab(p)+(p.exp?' \u2022 Péremption '+new Date(p.exp).toLocaleDateString('fr-FR'):'')+'<br>Taux de marge '+m+' % \u2022 Taux de marque '+k+' % \u2022 Valeur '+fmt(Math.max(p.qte,0)*p.cout)+' (coût) / '+fmt(Math.max(p.qte,0)*p.vente)+' (vente)</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><button class="s" onclick="reap(\''+p.id+'\')">+ Entrée</button><button class="s" onclick="perte(\''+p.id+'\')">Perte</button><button class="s" onclick="inv(\''+p.id+'\')">Inventaire</button><button class="s" onclick="editP(\''+p.id+'\')">Modifier</button><button class="s" onclick="delP(\''+p.id+'\')">Supprimer</button></div></div>';
+    h+='<div class="card"><div class="row" style="border:0;padding:0"><b>'+esc(p.code||'')+' • '+esc(p.nom)+'</b>'+(p.svc?'<span class="mut">Service</span>':'<span class="'+(p.qte<=p.seuil?'neg':'')+'"><b>'+p.qte+'</b> '+esc(p.u||'')+' en stock</span>'+(p.ua&&p.f>1&&p.qte>=p.f?'<br><span class="mut">= '+Math.floor(p.qte/p.f)+' '+esc(p.ua)+(p.qte%p.f?' et '+Math.round((p.qte%p.f)*100)/100+' '+esc(p.u||''):'')+'</span>':''))+'</div><div class="mut">Coût moyen '+fmt(p.cout)+' \u2022 Vente '+fmt(p.vente)+' \u2022 '+plab(p)+(p.exp?' \u2022 Péremption '+new Date(p.exp).toLocaleDateString('fr-FR'):'')+'<br>Taux de marge '+m+' % \u2022 Taux de marque '+k+' % \u2022 Valeur '+fmt(Math.max(p.qte,0)*p.cout)+' (coût) / '+fmt(Math.max(p.qte,0)*p.vente)+' (vente)</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><button class="s" onclick="reap(\''+p.id+'\')">+ Entrée</button><button class="s" onclick="perte(\''+p.id+'\')">Perte</button><button class="s" onclick="inv(\''+p.id+'\')">Inventaire</button><button class="s" onclick="editP(\''+p.id+'\')">Modifier</button><button class="s" onclick="delP(\''+p.id+'\')">Supprimer</button></div></div>';
   });
   var l=S.sm.slice(-8).reverse();
   if(l.length)h+='<div class="card"><h2>Mouvements de stock</h2>'+l.map(function(m){return'<div class="row"><span><b>'+esc(m.nom)+'</b><br><span class="mut">'+TS[m.type]+' \u2022 '+new Date(m.t).toLocaleDateString('fr-FR')+(m.motif?' \u2022 '+esc(m.motif):'')+'</span></span><b class="'+(m.q<0?'neg':'pos')+'">'+(m.q>0?'+':'')+m.q+'</b></div>'}).join('')+'</div>';
@@ -288,7 +309,7 @@ function vStock(){
 function addP(){
   var n=$('pn').value.trim(),a=isNaN(num('pa'))&&$('psv').checked?0:toFC(num('pa')),v=toFC(num('pv')),q=num('pq')||0,s=num('ps')||0;
   if(!n||!(a>=0)||!(v>0)||!(q>=0))return toast('Remplissez nom, prix et quantité');
-  S.p.push({id:uid(),nom:n,cout:a,vente:v,qte:q,seuil:s,svc:$('psv').checked,u:$('pu').value,ua:$('pua').value.trim(),f:Math.max(1,num('pf')||1),exp:$('pex')?$('pex').value:'',mode:$('pm').value,min:toFC(num('pmin'))||0});save();toast('Produit ajouté');R();
+  S.p.push({id:uid(),code:($('pcode')&&$('pcode').value.trim())||('P'+String(S.p.length+1).padStart(3,'0')),nom:n,cout:a,vente:v,qte:q,seuil:s,svc:$('psv').checked,u:$('pu').value,ua:$('pua').value.trim(),f:Math.max(1,num('pf')||1),exp:$('pex')?$('pex').value:'',mode:$('pm').value,min:toFC(num('pmin'))||0});save();toast('Produit ajouté');R();
 }
 function reap(id){
   var p=S.p.find(function(x){return x.id===id}),two=p.ua&&p.f>1,px=isPX()||p.exp,k=two?p.f:1;
@@ -576,7 +597,7 @@ function vCmd(){
   if(hs.length)h+='<div style="margin-top:12px" class="mut">Terminées</div>'+hs.map(function(o){return'<div class="row"><span>'+esc(o.client)+'</span><span class="mut">'+(o.st==='livree'?'livrée':'annulée')+' \u2022 '+fmt(o.total)+'</span></div>'}).join('');
   return h+'</div>';
 }
-var L=null,TRIAL=14,WA_ADMIN='243819919984',PLANS=[['std','Standard'],['pro','Pro']],PUB={"kty":"EC","crv":"P-256","x":"lR70n5VjMJGMSOENDsOqBiVb7yIR9FjZcY-NaKzenPs","y":"q47UNRepXTi4rvuva-h92A0iRt_-QJKmg6C6xJiHgoU"};
+var L=null,TRIAL=14,WA_ADMIN='243819919984',PLANS=[['std','Standard'],['pro','Pro'],['equipe','ÉQUIPE — plusieurs téléphones (activation par le bureau)'],['patron','PATRON — plusieurs activités (activation par le bureau)']],PUB={"kty":"EC","crv":"P-256","x":"lR70n5VjMJGMSOENDsOqBiVb7yIR9FjZcY-NaKzenPs","y":"q47UNRepXTi4rvuva-h92A0iRt_-QJKmg6C6xJiHgoU"};
 function nid(){var c='ABCDEFGHJKMNPQRSTUVWXYZ23456789',a=[],s='',i;if(window.crypto&&crypto.getRandomValues){a=new Uint8Array(8);crypto.getRandomValues(a)}else for(i=0;i<8;i++)a.push(Math.floor(Math.random()*256));for(i=0;i<8;i++)s+=c[a[i]%c.length];return s}
 function fid(i){return i.slice(0,4)+'-'+i.slice(4)}
 function mergeL(a,b){
